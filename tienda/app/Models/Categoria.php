@@ -17,11 +17,22 @@ class Categoria extends Model
     {
         return $this->hasMany(Producto::class);
     }
-
     /* public function categoriaAtributos(): HasMany
     {
         return $this->hasMany(CategoriaAtributo::class);
     }    */
+
+        // ES LA CATEGORIA DE ARRIBA (CATEGORIA GENERAL/CATEGORIA PADRE)
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class, 'parent_id');
+    }
+
+    // ES LA CATEGORIA DE ABAJO (SUBCATEGORIA/ CATEGORIA HIJO)
+    public function children(): HasMany
+    {
+        return $this->hasMany(Categoria::class, 'parent_id');
+    }
 
     public function atributos(): BelongsToMany
     {
@@ -37,5 +48,20 @@ class Categoria extends Model
     public function subcategorias(): HasMany
     {
         return $this->hasMany(Categoria::class, 'categoria_id');
+    }
+        public function scopeActive($query)
+    {
+        return $query->where('estado', 'activo');
+    }
+    public function scopeRoots($query)
+    {
+        return $query->whereNull('parent_id');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
     }
 }

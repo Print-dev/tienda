@@ -24,6 +24,23 @@ class ProductoResource extends JsonResource
                 'nombre' => $this->marca->nombre,
                 'slug' => $this->marca->slug,
             ] : null),
+            'categoria' => $this->whenLoaded('categoria', fn () => $this->categoria ? [
+                'nombre' => $this->categoria->nombre,
+                'slug' => $this->categoria->slug,
+            ]: null),
+            'precio' => $this->precio,
+            'precioAnterior' => 
+
+
+            /* id: 'polo-esencial',
+      name: 'Polo esencial de algodón',
+      brand: 'Noma Studio',
+      slug: 'polo-esencial-algodon',
+      category: 'polos',
+      subcategory: 'Básicos',
+      createdAt: '2026-11-12',
+      price: 39,
+      previousPrice: 49, */
         ];
     }
 }

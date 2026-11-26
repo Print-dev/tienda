@@ -6,7 +6,7 @@ use App\Models\Product;
 use App\Models\Producto;
 use Illuminate\Database\Eloquent\Builder;
 
-class ProductListQuery
+class ProductoListaQuery
 {
     /**
      * Consulta base para tarjetas de producto (listados, home, relacionados).
@@ -16,7 +16,7 @@ class ProductListQuery
     public static function base(): Builder
     //indica que devuelve una consulta pendiente. Por eso, quien lo llama puede seguir añadiendo condiciones
     {
-        $active = fn ($q) => $q->where('is_active', true);
+        $active = fn ($q) => $q->where('estado', 'activo');
     
         return Producto::query()
             ->active()

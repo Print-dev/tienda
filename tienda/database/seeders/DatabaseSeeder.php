@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Models\Vendedor;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -17,9 +18,24 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        User::factory()->create([
+       /*  User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
+        ]); */
+        $this->call([
+            UserSeeder::class,
+            VendedorSeeder::class,
+            MarcaSeeder::class,
+            CategoriaSeeder::class,
+            RopaSubcategoriasSeeder::class,
+            AtributoSeeder::class,
+            OpcionSeeder::class,
+            OpcionValorSeeder::class,
+            //PoloBasicoVarianteOpcionSeeder::class,
+            ProductoSeeder::class,
+            ProductoVarianteSeeder::class,
+            ProductoAtributoValorSeeder::class,
+            
         ]);
     }
 }

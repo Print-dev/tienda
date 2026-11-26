@@ -6,6 +6,7 @@ use App\Filters\ProductFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProductoRequest;
 use App\Http\Resources\ProductoDetalleResource;
+use App\Http\Resources\ProductoListaResource;
 use App\Http\Resources\ProductoResource;
 use App\Models\Producto;
 use Illuminate\Http\Request;
@@ -69,7 +70,7 @@ class ProductoController extends Controller
             ->limit(8)
             ->get();
 
-        return ProductListResource::collection($related);
+        return ProductoListaResource::collection($related);
     }
 
     /**

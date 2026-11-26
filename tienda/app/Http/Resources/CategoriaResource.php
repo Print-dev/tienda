@@ -21,6 +21,7 @@ class CategoriaResource extends JsonResource
             'nombre'        => $this->nombre,
             'slug'        => $this->slug,
             'imagen'       => Media::url($this->imagen),
+            'posicion'      => $this->posicion,
             'children'    => CategoriaResource::collection($this->whenLoaded('children')),
             'breadcrumb'  => $this->when($this->relationLoaded('parent'), fn () => $this->breadcrumb()),
         ];

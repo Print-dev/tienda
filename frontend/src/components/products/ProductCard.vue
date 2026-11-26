@@ -1,6 +1,8 @@
 <script setup>
 import { RouterLink } from 'vue-router'
-import { formatPrice } from '../../data/store'
+import { useAppStore } from '../../stores/store'
+
+const { formatPrice } = useAppStore()
 
 defineProps({ product: { type: Object, required: true }, favorite: Boolean })
 defineEmits(['favorite'])

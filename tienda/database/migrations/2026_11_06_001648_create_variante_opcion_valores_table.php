@@ -12,11 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('variante_opcion_valores', function (Blueprint $table) {
-            $table->id();
             $table->foreignId('producto_variante_id')->constrained('producto_variantes')->onDelete('cascade');
             $table->foreignId('opcion_valor_id')->constrained('opcion_valores')->onDelete('cascade');
-            $table->unique(['producto_variante_id', 'opcion_valor_id']);
-            $table->timestamps();
+            $table->primary(['producto_variante_id', 'opcion_valor_id']);
         });
     }
 

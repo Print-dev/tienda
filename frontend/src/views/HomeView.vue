@@ -1,16 +1,23 @@
 <script setup>
+// HOMEVIEW.PHP
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppHeader from '../components/common/AppHeader.vue'
 import CategoryTile from '../components/home/CategoryTile.vue'
 import HeroCarousel from '../components/home/HeroCarousel.vue'
 import ProductCard from '../components/products/ProductCard.vue'
-import { categories, formatPrice, products, storeIdentity } from '../data/store'
+//import { categories, formatPrice, products, storeIdentity } from '../stores/store.js'
+import { useAppStore } from '../stores/store.js'
 import { useShoppingBag } from '../composables/useShoppingBag'
 
 const route = useRoute()
 const router = useRouter()
+const appStore = useAppStore()
+const { productos, categorias, storeIdentity, formatPrice } = appStore
+
 const { lines, favorites, itemCount, subtotal, remove, toggleFavorite, productForLine } = useShoppingBag()
+
+appStore.categorias.fetchCategories()
 
 const query = ref('')
 const cartOpen = ref(false)
@@ -21,17 +28,19 @@ let toastTimer
 
 const activeCategory = computed(() => {
   const slug = route.params.slug
-  return categories.find((category) => category.slug === slug) ?? null
+  return appStore.categorias.items.find((category) => category.slug === slug) ?? null
 })
 
 const visibleProducts = computed(() => {
-  let result = products
+  let result = productos
   if (activeCategory.value) result = result.filter((product) => product.category === activeCategory.value.slug)
   if (favoritesOnly.value) result = result.filter((product) => favorites.value.includes(product.id))
   const term = query.value.trim().toLocaleLowerCase('es')
   if (term) {
     result = result.filter((product) =>
-      [product.name, product.brand, product.color, product.category].some((value) => value.toLocaleLowerCase('es').includes(term)),
+      [product.name, product.brand, product.color, product.category]
+        .filter(Boolean)
+        .some((value) => value.toLocaleLowerCase('es').includes(term)),
     )
   }
   return result
@@ -71,6 +80,8 @@ function subscribe() {
   notify('¡Listo! Guardamos tu correo en esta demostración.')
   newsletterEmail.value = ''
 }
+
+console.log("productos -> ", visibleProducts);
 </script>
 
 <template>
@@ -114,18 +125,18 @@ function subscribe() {
           </form>
           <div class="category-pills" aria-label="Explorar categorías">
             <RouterLink class="category-pill" :class="{ 'is-active': !activeCategory }" :to="{ name: 'home' }"><span class="pill-dot"></span>Todo</RouterLink>
-            <RouterLink v-for="category in categories" :key="category.slug" class="category-pill" :class="{ 'is-active': activeCategory?.slug === category.slug }" :to="{ name: 'category', params: { slug: category.slug } }"><span class="pill-dot"></span>{{ category.name }}</RouterLink>
+            <RouterLink v-for="category in categorias.items" :key="category.id ?? category.slug" class="category-pill" :class="{ 'is-active': activeCategory?.slug === category.slug }" :to="{ name: 'category', params: { slug: category.slug } }"><span class="pill-dot"></span>{{ category.nombre }}</RouterLink>
           </div>
         </div>
       </div>
 
       <section id="categorias" class="category-section page-wrap section-space">
         <div class="section-heading">
-          <div><span class="eyebrow">ELIGE POR DÓNDE EMPEZAR</span><h2>Ropa que va contigo.</h2></div>
+          <div><span class="eyebrow">ELIGE POR DÓNDE EMPEZAR</span><!-- <h2>Ropa que va contigo.</h2> --><h2>Lo que deseo es.</h2></div>
           <RouterLink class="text-link heading-link" :to="{ name: 'category', params: { slug: 'ropa' } }">Ver colección completa <span aria-hidden="true">↗</span></RouterLink>
         </div>
         <div class="category-grid">
-          <CategoryTile v-for="(category, index) in categories" :key="category.slug" :category="category" :large="index < 2" />
+          <CategoryTile v-for="(category, index) in categorias.items" :key="category.id ?? category.slug" :category="category" :large="index < 2" />
         </div>
       </section>
 
@@ -190,10 +201,10 @@ function subscribe() {
     <footer class="site-footer">
       <div class="footer-main page-wrap">
         <div class="footer-brand"><RouterLink class="wordmark wordmark-footer" :to="{ name: 'home' }"><span class="wordmark-mark">{{ storeIdentity.mark }}</span><span>{{ storeIdentity.name }}</span></RouterLink><p>Ropa para todos los días.<br />Encuentra algo que se sienta como tú.</p></div>
-        <div class="footer-column"><span class="footer-label">EXPLORAR</span><RouterLink v-for="category in categories" :key="category.slug" :to="{ name: 'category', params: { slug: category.slug } }">{{ category.name }}</RouterLink></div>
+        <div class="footer-column"><span class="footer-label">EXPLORAR</span><RouterLink v-for="category in categorias.items" :key="category.id ?? category.slug" :to="{ name: 'category', params: { slug: category.slug } }">{{ category.name }}</RouterLink></div>
         <div class="footer-column"><span class="footer-label">AYUDA</span><a href="mailto:hola@noma.example">Escríbenos</a><a href="#newsletter-email">Novedades</a><RouterLink :to="{ name: 'home', hash: '#categorias' }">Sobre Noma</RouterLink></div>
       </div>
-      <div class="footer-bottom page-wrap"><span>© 2026 Noma · Tienda de demostración</span><span>Hecho para descubrir, elegir y volver.</span></div>
+      <div class="footer-bottom page-wrap"><span>© 2026 Noma · Tienda de demostración</span><span><!-- Hecho para descubrir, elegir y volver. --></span></div>
     </footer>
 
     <Transition name="toast"><div v-if="toast" class="toast-message" role="status">{{ toast }}<button type="button" aria-label="Cerrar aviso" @click="toast = ''">×</button></div></Transition>

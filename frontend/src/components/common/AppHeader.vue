@@ -1,7 +1,8 @@
 <script setup>
-import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import { categories, storeIdentity } from '../../data/store'
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { storeIdentity, useAppStore } from '../../stores/store'
+import { useDemoAccount } from '../../composables/useDemoAccount'
 
 defineProps({
   cartCount: { type: Number, default: 0 },
@@ -9,12 +10,25 @@ defineProps({
 })
 
 const emit = defineEmits(['toggle-cart', 'show-favorites', 'notify'])
+const router = useRouter()
+const appStore = useAppStore()
+const categorias = appStore.categorias
+const { currentUser, isAuthenticated } = useDemoAccount()
 const menuOpen = ref(false)
 const mobileOpen = ref(false)
+const subcategoriasDeRopa = computed(() => categorias.subcategoriasDeRopa)
+console.log("subcategorias ropa > ", subcategoriasDeRopa);
+const featuredCategory = computed(() => subcategoriasDeRopa.value[0])
+
+onMounted(() => categorias.fetchCategories())
 
 function closeMenus() {
   menuOpen.value = false
   mobileOpen.value = false
+}
+
+function openAccount() {
+  router.push({ name: isAuthenticated.value ? 'account-home' : 'login' })
 }
 </script>
 
@@ -49,23 +63,21 @@ function closeMenus() {
           Ropa
           <svg class="nav-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
         </button>
-        <RouterLink :to="{ name: 'category', params: { slug: 'polos' } }" @click="closeMenus">Polos</RouterLink>
-        <RouterLink :to="{ name: 'category', params: { slug: 'pantalones' } }" @click="closeMenus">Pantalones</RouterLink>
-        <RouterLink :to="{ name: 'category', params: { slug: 'zapatillas' } }" @click="closeMenus">Zapatillas</RouterLink>
+        <RouterLink v-for="category in subcategoriasDeRopa" :key="category.id ?? category.slug" :to="{ name: 'category', params: { slug: category.slug } }" @click="closeMenus">{{ category.nombre ?? category.name }}</RouterLink>
       </nav>
 
       <div class="header-actions" aria-label="Accesos de cuenta y compra">
-        <button class="icon-button account-button" type="button" aria-label="Mi cuenta" @click="emit('notify', 'Tu espacio personal estará listo pronto.')">
+        <button class="icon-button account-button" type="button" :aria-label="isAuthenticated ? `Mi cuenta de ${currentUser.firstName}` : 'Iniciar sesión o crear una cuenta'" @click="openAccount">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5.5 20c.7-3.4 3-5 6.5-5s5.8 1.6 6.5 5" /></svg>
         </button>
         <button class="icon-button" type="button" :aria-label="`Favoritos, ${favoriteCount} productos`" @click="emit('show-favorites')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 5.8a5 5 0 0 0-7.1 0L12 7l-1.2-1.2a5 5 0 0 0-7.1 7.1L12 21l8.3-8.1a5 5 0 0 0 0-7.1Z" /></svg>
           <span v-if="favoriteCount" class="action-count">{{ favoriteCount }}</span>
         </button>
-        <button class="icon-button" type="button" :aria-label="`Bolsa, ${cartCount} productos`" @click="emit('toggle-cart')">
+        <RouterLink class="icon-button" :to="{ name: 'cart' }" :aria-label="`Carrito, ${cartCount} productos`">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /></svg>
           <span v-if="cartCount" class="action-count">{{ cartCount }}</span>
-        </button>
+        </RouterLink>
       </div>
     </div>
 
@@ -87,12 +99,12 @@ function closeMenus() {
             </RouterLink>
           </div>
           <div class="mega-categories">
-            <RouterLink v-for="category in categories" :key="category.slug" :to="{ name: 'category', params: { slug: category.slug } }" @click="closeMenus">
-              <span>{{ category.name }}</span><span aria-hidden="true">↗</span>
+            <RouterLink v-for="category in subcategoriasDeRopa" :key="category.id ?? category.slug" :to="{ name: 'category', params: { slug: category.slug } }" @click="closeMenus">
+              <span>{{ category.nombre }}</span><span aria-hidden="true">↗</span>
             </RouterLink>
           </div>
-          <RouterLink class="mega-feature" :to="{ name: 'category', params: { slug: 'novedades' } }" @click="closeMenus">
-            <img :src="categories[0].image" alt="" loading="lazy" />
+          <RouterLink v-if="featuredCategory" class="mega-feature" :to="{ name: 'category', params: { slug: featuredCategory.slug } }" @click="closeMenus">
+            <img :src="featuredCategory.imagen" alt="" loading="lazy" />
             <span>Una nueva forma de combinar lo de siempre <b aria-hidden="true">↗</b></span>
           </RouterLink>
         </div>

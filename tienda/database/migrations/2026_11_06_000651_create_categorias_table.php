@@ -16,9 +16,13 @@ return new class extends Migration
             $table->foreignId('parent_id')->nullable()->constrained('categorias')->nullOnDelete();
             $table->string('nombre');
             $table->string('slug')->unique();
+            $table->text('descripcion')->nullable();
             $table->string('imagen')->nullable();
+            $table->string('icono', 100)->nullable();
             $table->string('posicion')->nullable();
             $table->string('estado')->default('activo');
+            $table->string('meta_titulo', 190)->nullable();
+            $table->string('meta_descripcion')->nullable();
             $table->timestamps();
             
         });

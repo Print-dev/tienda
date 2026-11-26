@@ -1,7 +1,9 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { heroSlides } from '../../data/store'
+import { useAppStore } from '../../stores/store'
+
+const { heroSlides } = useAppStore()
 
 const active = ref(0)
 const playing = ref(false)

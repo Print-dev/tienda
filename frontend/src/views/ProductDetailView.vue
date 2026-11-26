@@ -14,7 +14,7 @@ import {
   skuForVariant,
   storeIdentity,
   variantForSku,
-} from '../data/store'
+} from '../stores/store.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -103,7 +103,7 @@ function addToBag() {
   if (!product.value || !currentVariant.value) return
   const orderedQuantity = Math.min(stock.value, Math.max(1, Number(quantity.value) || 1))
   quantity.value = orderedQuantity
-  add({ ...product.value, color: selectedColor.value }, orderedQuantity, currentVariant.value.sku)
+  add({ ...product.value, color: selectedColor.value, size: selectedSize.value }, orderedQuantity, currentVariant.value.sku)
   notify(`${product.value.name} se agregó a tu bolsa`)
 }
 
