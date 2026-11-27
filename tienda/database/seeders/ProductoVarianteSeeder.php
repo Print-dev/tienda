@@ -234,6 +234,72 @@ class ProductoVarianteSeeder extends Seeder
                         'talla' => 'XL',
                     ],
                 ],
+
+                'polo-oversize-unisex' => [
+                    [
+                        'sku' => 'OVER-UNI-NEGRO-M',
+                        'precio_vigente' => 55,
+                        'precio_anterior' => null,
+                        'precio_adquirido' => 30,
+                        'stock' => 12,
+                        'is_default' => true,
+                        'color' => ['Negro', '#000000'],
+                        'talla' => 'M',
+                    ],
+                    [
+                        'sku' => 'OVER-UNI-BLANCO-L',
+                        'precio_vigente' => 55,
+                        'precio_anterior' => null,
+                        'precio_adquirido' => 30,
+                        'stock' => 8,
+                        'is_default' => false,
+                        'color' => ['Blanco', '#FFFFFF'],
+                        'talla' => 'L',
+                    ],
+                    [
+                        'sku' => 'OVER-UNI-BEIGE-XL',
+                        'precio_vigente' => 59,
+                        'precio_anterior' => null,
+                        'precio_adquirido' => 32,
+                        'stock' => 6,
+                        'is_default' => false,
+                        'color' => ['Beige', '#D6C3A5'],
+                        'talla' => 'XL',
+                    ],
+                ],
+
+                'casaca-denim-mujer' => [
+                    [
+                        'sku' => 'DENIM-AZUL-M',
+                        'precio_vigente' => 149,
+                        'precio_anterior' => 169,
+                        'precio_adquirido' => 85,
+                        'stock' => 7,
+                        'is_default' => true,
+                        'color' => ['Azul', '#1565C0'],
+                        'talla' => 'M',
+                    ],
+                    [
+                        'sku' => 'DENIM-CELESTE-L',
+                        'precio_vigente' => 149,
+                        'precio_anterior' => 169,
+                        'precio_adquirido' => 85,
+                        'stock' => 5,
+                        'is_default' => false,
+                        'color' => ['Celeste', '#87CEEB'],
+                        'talla' => 'L',
+                    ],
+                    [
+                        'sku' => 'DENIM-NEGRO-M',
+                        'precio_vigente' => 159,
+                        'precio_anterior' => null,
+                        'precio_adquirido' => 90,
+                        'stock' => 4,
+                        'is_default' => false,
+                        'color' => ['Negro', '#000000'],
+                        'talla' => 'M',
+                    ],
+                ],
             ];
 
             // 3. Recorrer los productos y crear sus variantes

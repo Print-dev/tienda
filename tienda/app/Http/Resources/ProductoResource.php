@@ -24,12 +24,12 @@ class ProductoResource extends JsonResource
                 'nombre' => $this->marca->nombre,
                 'slug' => $this->marca->slug,
             ] : null),
-            'categoria' => $this->whenLoaded('categoria', fn () => $this->categoria ? [
+            /* 'categoria' => $this->whenLoaded('categoria', fn () => $this->categoria ? [
                 'nombre' => $this->categoria->nombre,
                 'slug' => $this->categoria->slug,
             ]: null),
             'precio' => $this->precio,
-            'precioAnterior' => 
+            'precioAnterior' =>  */
 
 
             /* id: 'polo-esencial',

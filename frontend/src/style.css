@@ -177,6 +177,11 @@ p { margin-bottom: 0; }
 .product-card:focus-within .product-card-name { text-decoration: underline; text-underline-offset: 3px; }
 .product-price { flex: none; font-size: 14px; letter-spacing: -.03em; }
 .product-card-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.product-card-swatches { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: 9px; min-height: 22px; }
+.product-card-swatch { width: 17px; height: 17px; flex: none; padding: 0; border: 1px solid rgb(0 0 0 / 16%); border-radius: 50%; background: var(--swatch-color); cursor: pointer; transition: transform .16s ease, outline-color .16s ease; }
+.product-card-swatch:hover { transform: scale(1.08); }
+.product-card-swatch.is-selected { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.product-card-swatch:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .previous-price { color: #989492; text-decoration: line-through; white-space: nowrap; }
 .empty-results { min-height: 280px; display: grid; justify-items: center; align-content: center; text-align: center; }
 .empty-mark { margin-bottom: 13px; color: var(--accent); font-size: 32px; }
@@ -611,6 +616,8 @@ p { margin-bottom: 0; }
   .product-card-name { display: block; font-size: 12px; }
   .product-price { display: inline-block; margin-top: 4px; font-size: 12px; }
   .product-card-meta { margin-top: 3px; font-size: 10px; }
+  .product-card-swatches { gap: 7px; margin-top: 7px; min-height: 20px; }
+  .product-card-swatch { width: 15px; height: 15px; }
   .previous-price { display: none; }
 
   .brand-note { min-height: 150px; gap: 17px; }

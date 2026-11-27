@@ -1,6 +1,6 @@
 <script setup>
 // HOMEVIEW.PHP
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppHeader from '../components/common/AppHeader.vue'
 import CategoryTile from '../components/home/CategoryTile.vue'
@@ -18,6 +18,7 @@ const { productos, categorias, storeIdentity, formatPrice } = appStore
 const { lines, favorites, itemCount, subtotal, remove, toggleFavorite, productForLine } = useShoppingBag()
 
 appStore.categorias.fetchCategories()
+onMounted(() => appStore.productos.fetchProductsRecomendados())
 
 const query = ref('')
 const cartOpen = ref(false)
@@ -30,18 +31,30 @@ const activeCategory = computed(() => {
   const slug = route.params.slug
   return appStore.categorias.items.find((category) => category.slug === slug) ?? null
 })
+const activeCategoryName = computed(() => activeCategory.value?.nombre ?? activeCategory.value?.name ?? '')
 
 const visibleProducts = computed(() => {
-  let result = productos
-  if (activeCategory.value) result = result.filter((product) => product.category === activeCategory.value.slug)
-  if (favoritesOnly.value) result = result.filter((product) => favorites.value.includes(product.id))
+  let result = productos.items ?? []
+  if (activeCategory.value) {
+    result = result.filter((product) =>
+      (product.categoria?.slug ?? product.category) === activeCategory.value.slug,
+    )
+  }
+  if (favoritesOnly.value) {
+    result = result.filter((product) => favorites.value.some((id) => String(id) === String(product.id)))
+  }
   const term = query.value.trim().toLocaleLowerCase('es')
   if (term) {
-    result = result.filter((product) =>
-      [product.name, product.brand, product.color, product.category]
-        .filter(Boolean)
-        .some((value) => value.toLocaleLowerCase('es').includes(term)),
-    )
+    result = result.filter((product) => {
+      const values = [
+        product.nombre ?? product.name,
+        typeof product.marca === 'string' ? product.marca : product.marca?.nombre ?? product.brand,
+        product.categoria?.nombre ?? product.category,
+        product.descripcion_corta ?? product.description,
+        ...(product.colores ?? []).map((color) => color.nombre ?? color.valor),
+      ]
+      return values.filter(Boolean).some((value) => value.toLocaleLowerCase('es').includes(term))
+    })
   }
   return result
 })
@@ -156,13 +169,18 @@ console.log("productos -> ", visibleProducts);
         <div class="section-heading products-heading">
           <div>
             <span class="eyebrow">{{ favoritesOnly ? 'TUS GUARDADOS' : 'SELECCIÓN NOMA' }}</span>
-            <h2>{{ activeCategory ? activeCategory.name : favoritesOnly ? 'Tus favoritos.' : query ? 'Encontramos esto.' : 'Para llevar más seguido.' }}</h2>
+            <h2>{{ activeCategory ? activeCategoryName : favoritesOnly ? 'Tus favoritos.' : query ? 'Encontramos esto.' : 'Para llevar más seguido.' }}</h2>
             <p class="section-intro">{{ activeCategory?.description || (query ? `Resultados para “${query}”` : 'Piezas fáciles de combinar, elegidas para acompañarte.') }}</p>
           </div>
           <span class="result-count">{{ visibleProducts.length }} {{ visibleProducts.length === 1 ? 'prenda' : 'prendas' }}</span>
         </div>
 
-        <div v-if="visibleProducts.length" class="product-grid">
+        <div v-if="productos.isInitialLoading" class="empty-results" role="status">Cargando productos...</div>
+        <div v-else-if="productos.error && !productos.items.length" class="empty-results" role="alert">
+          <h3>No pudimos cargar los productos.</h3>
+          <button class="button button-dark" type="button" @click="appStore.productos.fetchProductsRecomendados()">Intentar de nuevo</button>
+        </div>
+        <div v-else-if="visibleProducts.length" class="product-grid">
           <ProductCard
             v-for="product in visibleProducts"
             :key="product.id"

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Producto;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class ProductoSeeder extends Seeder
 {
@@ -48,16 +49,7 @@ class ProductoSeeder extends Seeder
                 'slug' => 'polo-oversize-unisex',
                 'descripcion' => 'Polo oversize de algodón con diseño urbano y corte relajado.',
                 'estado' => 'activo',
-            ],
-            [
-                'vendedor_id' => 1,
-                'categoria_id' => 2,
-                'marca_id' => 2,
-                'nombre' => 'Jean Slim Fit Hombre',
-                'slug' => 'jean-slim-fit-hombre',
-                'descripcion' => 'Jean de mezclilla con corte slim fit, ideal para un estilo casual.',
-                'estado' => 'activo',
-            ],
+            ],        
             [
                 'vendedor_id' => 1,
                 'categoria_id' => 2,
@@ -183,10 +175,24 @@ class ProductoSeeder extends Seeder
                 ],
         ];
 
-        foreach ($productos as $producto) {
+        $calificaciones = [4.8, 4.6, 4.9, 4.5, 4.7, 4.4];
+        $valoraciones = [42, 28, 35, 19, 31, 16];
+
+        foreach ($productos as $indice => $producto) {
+            $descripcionCorta = $producto['descripcion_corta']
+                ?? Str::limit($producto['descripcion'], 160, '');
+
             Producto::updateOrInsert(
                 ['slug' => $producto['slug']],
-                array_merge($producto, [
+                array_merge([
+                    'descripcion_corta' => $descripcionCorta,
+                    'es_destacado' => $indice % 5 === 0,
+                    'meses_garantia' => null,
+                    'calificacion' => $calificaciones[$indice % count($calificaciones)],
+                    'valoracion' => $valoraciones[$indice % count($valoraciones)],
+                    'meta_titulo' => Str::limit($producto['nombre'], 190, ''),
+                    'meta_descripcion' => Str::limit($descripcionCorta, 190, ''),
+                ], $producto, [
                     'updated_at' => now(),
                     'created_at' => now(),
                 ])

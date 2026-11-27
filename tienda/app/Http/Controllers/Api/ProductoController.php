@@ -9,6 +9,7 @@ use App\Http\Resources\ProductoDetalleResource;
 use App\Http\Resources\ProductoListaResource;
 use App\Http\Resources\ProductoResource;
 use App\Models\Producto;
+use App\Queries\ProductoListaQuery;
 use Illuminate\Http\Request;
 
 class ProductoController extends Controller
@@ -61,16 +62,30 @@ class ProductoController extends Controller
     /** GET /api/v1/products/{slug}/related — misma categoría, sin incluir el actual. */
     public function related(string $slug)
     {
-        $product = Producto::active()->where('slug', $slug)->firstOrFail();
+        $producto = Producto::activo()->where('slug', $slug)->firstOrFail();
 
-        $related = ProductListQuery::base()
-            ->where('category_id', $product->category_id)
-            ->whereKeyNot($product->id)
-            ->orderByDesc('rating_avg')
-            ->limit(8)
+        $related = ProductoListaQuery::base()
+            ->where('categoria_id', $producto->categoria_id)
+            ->whereKeyNot($producto->id)
+            ->orderByDesc('calificacion')
+            ->limit(8)  
             ->get();
 
         return ProductoListaResource::collection($related);
+    }
+
+    /** GET /api/v1/productos/recomendados — productos mejor calificados. */
+    public function recomendados()
+    {
+        $recomendados = ProductoListaQuery::base()
+            ->where('valoracion', '>', 0)
+            ->where('categoria_id', '=', 2)
+            ->orderByDesc('calificacion')
+            ->orderByDesc('valoracion')
+            ->limit(8)
+            ->get();
+
+        return ProductoListaResource::collection($recomendados);
     }
 
     /**

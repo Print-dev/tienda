@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
             //PoloBasicoVarianteOpcionSeeder::class,
             ProductoSeeder::class,
             ProductoVarianteSeeder::class,
+            ProductoImagenSeeder::class,
             ProductoAtributoValorSeeder::class,
             
         ]);

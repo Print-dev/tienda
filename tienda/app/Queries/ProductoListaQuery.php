@@ -2,7 +2,6 @@
 
 namespace App\Queries;
 
-use App\Models\Product;
 use App\Models\Producto;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -19,15 +18,26 @@ class ProductoListaQuery
         $active = fn ($q) => $q->where('estado', 'activo');
     
         return Producto::query()
-            ->active()
+            ->activo()
             ->with([
                 'marca:id,nombre,slug',
+                'categoria:id,nombre,slug',
                 'defaultVariant',
-                'images' => fn ($q) => $q->where('is_primary', true),
+                'productoImagenes',
+                'variantes' => fn ($q) => $q->where('estado', 'activo')
+                    ->orderByDesc('is_default')
+                    ->orderBy('id')
+                    ->with([
+                        'opcionValores.opcion',
+                        'productoImagen' => fn ($imagenes) => $imagenes
+                            ->orderByDesc('is_primary')
+                            ->orderBy('orden'),
+                    ]),
+                //'images' => fn ($q) => $q->where('is_primary', true),
             ])
-            ->withCount(['variants as variants_count' => $active])
-            ->withMin(['variants as price_min' => $active], 'price')
-            ->withMax(['variants as price_max' => $active], 'price')
-            ->withSum(['variants as stock_total' => $active], 'stock');
+            ->withCount(['variantes as variantes_count' => $active])
+            ->withMin(['variantes as precio_min' => $active], 'precio_vigente')
+            ->withMax(['variantes as precio_max' => $active], 'precio_vigente')
+            ->withSum(['variantes as stock_total' => $active], 'stock');
     }
 }

@@ -52,6 +52,33 @@ export const useProductosStore = defineStore('productos', () => {
         }
     }
 
+    async function fetchProductsRecomendados(){
+        controller?.abort()
+        const current = new AbortController()
+        controller = current
+        loading.value = true
+        error.value = ''
+        try {
+            const { data } = await api.get('/productos/recomendados')
+
+            items.value = data.data
+            //meta.value = data.meta
+        } catch (err) {
+            // Una petición cancelada no es un error real
+            if (err.code === 'ERR_CANCELED') return
+
+            console.error(err)
+            error.value = 'No se pudieron cargar los productos.'
+        } finally {
+            // Solo apagar loading si esta es la petición vigente
+            if (controller === current) {
+                loading.value = false
+                controller = null
+            }
+        }    
+         
+    }
+
     function cancel() {
         controller?.abort()
         controller = null
@@ -121,6 +148,7 @@ export const useProductosStore = defineStore('productos', () => {
         hasProducts,
         isInitialLoading,
         fetchProducts,
+        fetchProductsRecomendados,
         cancel,
         // formulario
         product,

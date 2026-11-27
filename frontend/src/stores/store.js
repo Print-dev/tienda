@@ -31,8 +31,9 @@ export const useAppStore = defineStore('app', ()=> {
 
 
    const categorias = useCategoriasStore();
-  //const productos = useProductosStore();
-   const productos = [
+   // productos recomendados
+  const productos = useProductosStore();
+  /*  const productos = [
     {
       id: 'polo-esencial',
       name: 'Polo esencial de algodón',
@@ -382,7 +383,7 @@ export const useAppStore = defineStore('app', ()=> {
       badge: null,
     },
     
-  ]
+  ] */
 
   const heroSlides = [
     {

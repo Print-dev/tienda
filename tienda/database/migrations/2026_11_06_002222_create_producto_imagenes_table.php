@@ -16,7 +16,9 @@ return new class extends Migration
             $table->foreignId('producto_id')->constrained('productos')->onDelete('cascade');
             $table->foreignId('producto_variante_id')->nullable()->constrained('producto_variantes')->onDelete('cascade');
             $table->string('url');
+            $table->string('alt', 190)->nullable();
             $table->tinyInteger('orden')->default(0);
+            $table->boolean('is_primary')->default(false);
             $table->timestamps();
         });
     }

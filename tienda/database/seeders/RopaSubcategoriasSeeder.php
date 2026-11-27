@@ -23,6 +23,7 @@ class RopaSubcategoriasSeeder extends Seeder
             [
                 'nombre' => 'Polos',
                 'slug' => 'polos',
+                'imagen' => 'categorias/subpolos.webp'
             ],
             [
                 'nombre' => 'Pantalones',

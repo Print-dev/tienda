@@ -19,7 +19,7 @@ class OpcionValor extends Model
     {
         return $this->hasMany(VarianteOpcionValor::class);
     } */
-   public function variants(): BelongsToMany
+   public function variantes(): BelongsToMany
    {
         return $this->belongsToMany(ProductoVariante::class, 'variante_opcion_valores', 'opcion_valor_id', 'producto_variante_id');
    }

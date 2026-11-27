@@ -32,7 +32,7 @@ class Producto extends Model
 
     public function productoImagenes(): HasMany
     {
-        return $this->hasMany(ProductoImagen::class);
+        return $this->hasMany(ProductoImagen::class)->orderBy('orden');
     }
 
     public function marca(): BelongsTo
