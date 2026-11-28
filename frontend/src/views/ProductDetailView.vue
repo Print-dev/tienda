@@ -2,73 +2,118 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppHeader from '../components/common/AppHeader.vue'
-import RelatedProducts from '../components/products/RelatedProducts.vue'
 import { useShoppingBag } from '../composables/useShoppingBag'
-import {
-  categories,
-  colorsForProduct,
-  formatPrice,
-  galleryForProduct,
-  products,
-  skuForSize,
-  skuForVariant,
-  storeIdentity,
-  variantForSku,
-} from '../stores/store.js'
-
+import { useAppStore } from '../stores/store.js'
+import { useProductosStore } from '../stores/modules/productos.js'
 const route = useRoute()
 const router = useRouter()
-const { lines, favorites, itemCount, subtotal, add, remove, toggleFavorite, productForLine } = useShoppingBag()
-const selectedColor = ref('')
-const selectedSize = ref('')
+const appStore = useAppStore()
+const productosStore = useProductosStore()
+const formatPrice = appStore.formatPrice
+const storeIdentity = appStore.storeIdentity
+const { lines, favorites, itemCount, subtotal, add, remove, productForLine } = useShoppingBag()
 const quantity = ref(1)
 const activeImage = ref(0)
 const cartOpen = ref(false)
 const toast = ref('')
 let toastTimer
-
-const product = computed(() => products.find((item) => item.slug === route.params.slug) ?? null)
-const category = computed(() => categories.find((item) => item.slug === product.value?.category) ?? null)
-const gallery = computed(() => galleryForProduct(product.value, selectedColor.value))
-const colors = computed(() => colorsForProduct(product.value))
-const selectedSku = computed(() => skuForVariant(product.value, selectedSize.value, selectedColor.value))
-const currentVariant = computed(() => selectedSku.value
-  ? { sku: selectedSku.value, size: selectedSize.value, color: selectedColor.value }
-  : null)
+const apiProduct = computed(() => productosStore.detalle)
+const options = computed(() => apiProduct.value?.opciones ?? [])
+const selectedOptions = ref({})
+const isColorOption = (option) => option?.tipo?.toLocaleLowerCase('es') === 'color'
+  || option?.nombre?.toLocaleLowerCase('es').includes('color')
+const colorOption = computed(() => options.value.find(isColorOption))
+const selectedColor = computed(() => selectedOptions.value[colorOption.value?.nombre] ?? '')
+const sizeOption = computed(() => options.value.find((option) => /talla|tama|size/i.test(option.nombre ?? '')))
+const selectedSize = computed(() => selectedOptions.value[sizeOption.value?.nombre] ?? '')
+const selectedOptionValueIds = computed(() => options.value
+  .map((option) => option.valores?.find((value) => value.valor === selectedOptions.value[option.nombre])?.id)
+  .filter((id) => id !== undefined))
+const currentVariant = computed(() => {
+  const variants = apiProduct.value?.variantes ?? []
+  const variant = variants.find((item) => selectedOptionValueIds.value.length === options.value.length
+    && selectedOptionValueIds.value.every((id) => item.opcion_valor_id?.includes(id)))
+    ?? (variants.length === 1 ? variants[0] : null)
+  return variant ? { ...variant, sku: variant.sku, size: selectedSize.value, color: selectedColor.value } : null
+})
+const product = computed(() => {
+  const source = apiProduct.value
+  if (!source) return null
+  const variant = currentVariant.value
+  const images = (source.productoImagenes ?? []).map((image) => image.url).filter(Boolean)
+  const variantImage = source.productoImagenes?.find((image) => image.producto_variante_id === variant?.id)?.url
+  const image = variantImage ?? images[0] ?? ''
+  return {
+    ...source,
+    name: source.nombre ?? source.name ?? '',
+    brand: source.marca?.nombre ?? source.marca ?? '',
+    color: selectedColor.value,
+    category: source.categoria ? { ...source.categoria, name: source.categoria.nombre ?? source.categoria.name } : null,
+    price: Number(variant?.precio_vigente ?? source.precio_vigente ?? 0),
+    previousPrice: Number(variant?.precio_anterior ?? source.precio_anterior ?? 0) || null,
+    description: source.descripcion ?? source.description ?? '',
+    image,
+    imageAlt: source.alt ?? source.nombre ?? '',
+    badge: null,
+    sizes: [],
+  }
+})
+const category = computed(() => product.value?.category ?? null)
+const gallery = computed(() => {
+  const productImages = apiProduct.value?.productoImagenes ?? []
+  const variantImage = productImages.find((image) => image.producto_variante_id === currentVariant.value?.id)?.url
+  const images = [variantImage, ...productImages.map((image) => image.url)].filter(Boolean)
+  return images.length ? [...new Set(images)] : [product.value?.image].filter(Boolean)
+})
+const selectedSku = computed(() => currentVariant.value?.sku ?? '')
 const discount = computed(() => {
   if (!product.value?.previousPrice || product.value.previousPrice <= product.value.price) return 0
   return Math.round((1 - product.value.price / product.value.previousPrice) * 100)
 })
-const stock = computed(() => selectedSize.value === 'XL' ? 4 : 8)
-const demoRelatedProducts = products
+const stock = computed(() => Number(currentVariant.value?.stock ?? 0))
 const swatchPalette = {
-  negro: '#202020',
-  blanco: '#e9e7e1',
+  negro: '#000000',
+  blanco: '#ffffff',
   marfil: '#e9e4d9',
-  rojo: '#a83a32',
+  rojo: '#d32f2f',
   oliva: '#72745b',
-  azul: '#43566d',
+  azul: '#1565c0',
   marino: '#27394e',
   arena: '#bba98f',
+  beige: '#d6c3a5',
+  celeste: '#87ceeb',
+  rosa: '#e8a0bf',
+  verde: '#388e3c',
 }
 
-function colorForSwatch(color) {
-  const key = color.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+function colorForSwatch(value) {
+  const apiColor = value?.color_hex ?? value?.hex ?? value?.color
+  if (typeof apiColor === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(apiColor)) return apiColor
+
+  const label = value?.valor ?? value
+  if (typeof label === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(label)) return label
+  const key = String(label ?? '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   return Object.entries(swatchPalette).find(([name]) => key.includes(name))?.[1] ?? '#bba98f'
 }
 
+
+watch(() => route.params.slug, (slug) => {
+  if (slug) productosStore.fetchProductoPorSlug(String(slug))
+}, { immediate: true })
+
 watch(
-  () => [route.params.slug, route.query.variante],
-  ([slug, requestedSku]) => {
-    const currentProduct = products.find((item) => item.slug === slug)
-    if (!currentProduct) return
-    const variant = variantForSku(currentProduct, String(requestedSku || ''))
-    selectedColor.value = variant?.color ?? currentProduct.color
-    selectedSize.value = variant?.size ?? currentProduct.sizes.find((size) => skuForSize(currentProduct, size) === currentProduct.sku) ?? currentProduct.sizes[0]
-    const fallbackSku = skuForVariant(currentProduct, selectedSize.value, selectedColor.value)
-    if (fallbackSku && route.query.variante !== fallbackSku) {
-      router.replace({ query: { ...route.query, variante: fallbackSku } })
-    }
+  () => [apiProduct.value, route.query.variante],
+  ([loadedProduct, requestedSku]) => {
+    if (!loadedProduct) return
+    const variant = loadedProduct.variantes?.find((item) => item.sku === String(requestedSku ?? ''))
+      ?? loadedProduct.variantes?.[0]
+    selectedOptions.value = Object.fromEntries((loadedProduct.opciones ?? []).map((option) => {
+      const selectedId = variant?.opcion_valor_id?.find((id) => option.valores?.some((value) => value.id === id))
+      const selectedValue = option.valores?.find((value) => value.id === selectedId)?.valor
+        ?? option.valores?.[0]?.valor
+        ?? ''
+      return [option.nombre, selectedValue]
+    }))
     activeImage.value = 0
     quantity.value = 1
   },
@@ -84,13 +129,44 @@ watch(
   { flush: 'post' },
 )
 
-function selectColor(color) {
-  selectedColor.value = color
-  activeImage.value = 0
+function optionValueIsAvailable(option, value) {
+  const variants = apiProduct.value?.variantes ?? []
+  const hasStock = (variant) => Number(variant.stock ?? 0) > 0
+
+  // Al cambiar de color se conserva la libertad de elegir cualquier color con stock;
+  // la talla se ajusta a una variante disponible de ese color.
+  if (isColorOption(option)) {
+    return variants.some((variant) => variant.opcion_valor_id?.includes(value.id) && hasStock(variant))
+  }
+
+  const otherSelectedIds = options.value
+    .filter((otherOption) => otherOption.nombre !== option.nombre)
+    .map((otherOption) => otherOption.valores?.find((item) => item.valor === selectedOptions.value[otherOption.nombre])?.id)
+    .filter((id) => id !== undefined)
+
+  return variants.some((variant) => hasStock(variant)
+    && variant.opcion_valor_id?.includes(value.id)
+    && otherSelectedIds.every((id) => variant.opcion_valor_id?.includes(id)))
 }
 
-function selectSize(size) {
-  selectedSize.value = size
+function selectOption(option, value) {
+  if (!optionValueIsAvailable(option, value)) return
+
+  const variants = apiProduct.value?.variantes ?? []
+  const selectedIds = options.value
+    .filter((otherOption) => otherOption.nombre !== option.nombre)
+    .map((otherOption) => otherOption.valores?.find((item) => item.valor === selectedOptions.value[otherOption.nombre])?.id)
+    .filter((id) => id !== undefined)
+  const candidates = variants.filter((variant) => variant.opcion_valor_id?.includes(value.id))
+  const variant = candidates.find((candidate) => selectedIds.every((id) => candidate.opcion_valor_id?.includes(id)) && Number(candidate.stock ?? 0) > 0)
+    ?? candidates.find((candidate) => Number(candidate.stock ?? 0) > 0)
+  if (!variant) return
+
+  selectedOptions.value = Object.fromEntries(options.value.map((otherOption) => {
+    const valueId = variant.opcion_valor_id?.find((id) => otherOption.valores?.some((item) => item.id === id))
+    return [otherOption.nombre, otherOption.valores?.find((item) => item.id === valueId)?.valor ?? '']
+  }))
+  activeImage.value = 0
 }
 
 function notify(message) {
@@ -107,7 +183,10 @@ function addToBag() {
   notify(`${product.value.name} se agregó a tu bolsa`)
 }
 
-onBeforeUnmount(() => window.clearTimeout(toastTimer))
+onBeforeUnmount(() => {
+  window.clearTimeout(toastTimer)
+  productosStore.cancelDetalle()
+})
 </script>
 
 <template>
@@ -123,14 +202,14 @@ onBeforeUnmount(() => window.clearTimeout(toastTimer))
     <main v-if="product" class="product-detail page-wrap">
       <nav class="breadcrumbs" aria-label="Migas de pan">
         <RouterLink :to="{ name: 'home' }">Inicio</RouterLink><span aria-hidden="true">/</span>
-        <RouterLink v-if="category" :to="{ name: 'category', params: { slug: category.slug } }">{{ category.name }}</RouterLink><span v-if="category" aria-hidden="true">/</span>
+        <RouterLink v-if="category?.slug" :to="{ name: 'category', params: { slug: category.slug } }">{{ category.name }}</RouterLink><span v-if="category?.slug" aria-hidden="true">/</span>
         <span aria-current="page">{{ product.name }}</span>
       </nav>
 
       <section class="detail-layout" aria-labelledby="product-title">
         <div class="detail-gallery">
           <div class="detail-main-image">
-            <img :src="gallery[activeImage]" :alt="`${product.imageAlt}${selectedColor !== product.color ? ` en color ${selectedColor}` : ''} — vista ${activeImage + 1}`" />
+            <img :src="gallery[activeImage]" :alt="`${product.imageAlt}${selectedColor ? ` en color ${selectedColor}` : ''} — vista ${activeImage + 1}`" />
             <span v-if="product.badge" class="product-badge">{{ product.badge }}</span>
           </div>
           <div class="detail-thumbnails" role="group" aria-label="Galería del producto">
@@ -157,35 +236,38 @@ onBeforeUnmount(() => window.clearTimeout(toastTimer))
           </div>
           <p class="detail-description">{{ product.description || `${product.name}. Una prenda cómoda y versátil de ${product.brand}, pensada para acompañarte todos los días.` }}</p>
 
-          <fieldset v-if="colors.length > 1" class="detail-option">
-            <legend>Color <span>{{ selectedColor }}</span></legend>
-            <div class="detail-swatches">
+          <fieldset
+            v-for="option in options"
+            :key="option.nombre"
+            class="detail-option"
+            :class="{ 'detail-size-option': option === sizeOption }"
+          >
+            <legend>{{ option.nombre }} <span>{{ selectedOptions[option.nombre] }}</span></legend>
+            <div v-if="isColorOption(option)" class="detail-swatches">
               <button
-                v-for="color in colors"
-                :key="color"
+                v-for="value in option.valores"
+                :key="value.id"
                 class="detail-swatch"
-                :class="{ 'is-selected': selectedColor === color }"
-                :style="{ '--swatch-color': colorForSwatch(color) }"
+                :class="{ 'is-selected': selectedOptions[option.nombre] === value.valor }"
+                :style="{ '--swatch-color': colorForSwatch(value) }"
                 type="button"
-                :aria-label="color"
-                :aria-pressed="selectedColor === color"
-                @click="selectColor(color)"
+                :aria-label="value.valor"
+                :aria-pressed="selectedOptions[option.nombre] === value.valor"
+                :disabled="!optionValueIsAvailable(option, value)"
+                @click="selectOption(option, value)"
               ></button>
             </div>
-          </fieldset>
-
-          <fieldset class="detail-option detail-size-option">
-            <legend>Talla <span>{{ selectedSize }}</span></legend>
-            <div class="detail-sizes">
+            <div v-else class="detail-sizes">
               <button
-                v-for="size in product.sizes"
-                :key="size"
+                v-for="value in option.valores"
+                :key="value.id"
                 class="detail-size"
-                :class="{ 'is-selected': selectedSize === size }"
+                :class="{ 'is-selected': selectedOptions[option.nombre] === value.valor }"
                 type="button"
-                :aria-pressed="selectedSize === size"
-                @click="selectSize(size)"
-              >{{ size }}</button>
+                :aria-pressed="selectedOptions[option.nombre] === value.valor"
+                :disabled="!optionValueIsAvailable(option, value)"
+                @click="selectOption(option, value)"
+              >{{ value.valor }}</button>
             </div>
           </fieldset>
 
@@ -195,7 +277,7 @@ onBeforeUnmount(() => window.clearTimeout(toastTimer))
               <input v-model.number="quantity" type="number" min="1" :max="stock" aria-label="Cantidad" @change="quantity = Math.min(stock, Math.max(1, Number(quantity) || 1))" />
               <button type="button" aria-label="Sumar una unidad" :disabled="quantity >= stock" @click="quantity = Math.min(stock, quantity + 1)">+</button>
             </label>
-            <button class="button button-dark detail-add-button" type="button" :disabled="!currentVariant" @click="addToBag">Agregar a la bolsa</button>
+            <button class="button button-dark detail-add-button" type="button" :disabled="!currentVariant || stock < 1" @click="addToBag">Agregar a la bolsa</button>
           </div>
           <p class="detail-stock"><span class="stock-dot"></span>{{ stock }} disponibles en esta variante</p>
           <div class="detail-shipping">
@@ -205,8 +287,18 @@ onBeforeUnmount(() => window.clearTimeout(toastTimer))
           <details class="detail-description-more"><summary>Descripción y cuidado</summary><p>{{ product.description || `Una pieza de ${product.brand}, pensada para combinar con lo que ya tienes.` }} Lavar con colores similares y seguir las indicaciones de la etiqueta.</p></details>
         </div>
       </section>
+    </main>
 
-      <RelatedProducts :products="demoRelatedProducts" :favorites="favorites" @favorite="toggleFavorite" />
+    <main v-else-if="productosStore.detalleLoading" class="detail-not-found page-wrap" aria-live="polite">
+      <span class="eyebrow">NOMA · TIENDA</span>
+      <h1>Cargando producto…</h1>
+    </main>
+
+    <main v-else-if="productosStore.detalleError" class="detail-not-found page-wrap" role="alert">
+      <span class="eyebrow">NOMA · TIENDA</span>
+      <h1>No pudimos cargar este producto.</h1>
+      <p>{{ productosStore.detalleError }}</p>
+      <button class="button button-dark" type="button" @click="productosStore.fetchProductoPorSlug(String(route.params.slug))">Volver a intentar</button>
     </main>
 
     <main v-else class="detail-not-found page-wrap">

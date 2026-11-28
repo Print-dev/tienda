@@ -20,6 +20,8 @@ export const useProductosStore = defineStore('productos', () => {
     const hasProducts = computed(() => items.value.length > 0)
     const isInitialLoading = computed(() => loading.value && !hasProducts.value)
 
+
+    
     async function fetchProducts(page = 1) {
         
         // Cancela la petición anterior si sigue en curso
@@ -50,6 +52,59 @@ export const useProductosStore = defineStore('productos', () => {
                 controller = null
             }
         }
+    }
+
+    // ───────── Detalle por slug (página pública /productos/:slug) ─────────
+    // Estado PROPIO: no se mezcla con items/loading/error del listado, porque si no,
+    // abrir un producto borraría la lista (o al revés) y compartirían el mismo "cancelar".
+    const detalle = ref(null)                 // el producto que se está mostrando
+    const detalleLoading = ref(false)
+    const detalleError = ref('')              // error general (red, servidor)
+    const detalleNoEncontrado = ref(false)    // 404: el slug no existe o no está activo
+
+    let detalleController = null
+
+    async function fetchProductoPorSlug(slug) {
+        // Si el usuario cambia de producto antes de que llegue la respuesta anterior, se cancela
+        detalleController?.abort()
+        const current = new AbortController()
+        detalleController = current
+
+        detalle.value = null                  // evita mostrar un instante el producto ANTERIOR
+        detalleLoading.value = true
+        detalleError.value = ''
+        detalleNoEncontrado.value = false
+
+        try {
+            // encodeURIComponent protege el slug si trae caracteres raros
+            const { data } = await api.get(`/productos/${encodeURIComponent(slug)}`, {
+                signal: current.signal
+            })
+
+            detalle.value = data.data
+        } catch (err) {
+            // Cancelada por una petición más nueva: no es un error
+            if (err.code === 'ERR_CANCELED') return
+
+            if (err.response?.status === 404) {
+                detalleNoEncontrado.value = true
+            } else {
+                console.error(err)
+                detalleError.value = 'No se pudo cargar el producto.'
+            }
+        } finally {
+            // Solo apagar loading si esta sigue siendo la petición vigente
+            if (detalleController === current) {
+                detalleLoading.value = false
+                detalleController = null
+            }
+        }
+    }
+
+    function cancelDetalle() {
+        detalleController?.abort()
+        detalleController = null
+        detalleLoading.value = false
     }
 
     async function fetchProductsRecomendados(){
@@ -158,6 +213,13 @@ export const useProductosStore = defineStore('productos', () => {
         formError,
         fetchProduct,
         saveProduct,
-        resetForm
+        resetForm,
+        // OBTENER POR SLUG
+        detalle,
+        detalleLoading,
+        detalleError,
+        detalleNoEncontrado,
+        fetchProductoPorSlug,
+        cancelDetalle,
     }
 })

@@ -273,10 +273,12 @@ p { margin-bottom: 0; }
 .detail-swatches, .detail-sizes { display: flex; flex-wrap: wrap; gap: 9px; }
 .detail-swatch { width: 34px; height: 34px; border: 3px solid white; border-radius: 50%; background: var(--swatch-color); box-shadow: 0 0 0 1px #d8d6d2; cursor: pointer; transition: box-shadow .16s ease, transform .16s ease; }
 .detail-swatch.is-selected { box-shadow: 0 0 0 1.5px var(--ink); }
+.detail-swatch:disabled { opacity: .38; cursor: not-allowed; }
 .detail-swatch:hover { transform: scale(1.06); }
 .detail-size { min-width: 49px; height: 43px; padding-inline: 12px; border: 1px solid #deddda; border-radius: 999px; background: #fff; font-size: 13px; cursor: pointer; transition: border-color .16s ease, background-color .16s ease, color .16s ease; }
 .detail-size:hover { border-color: var(--ink); }
 .detail-size.is-selected { border-color: var(--ink); background: var(--ink); color: #fff; }
+.detail-size:disabled { border-color: #eceae7; background: #f7f6f4; color: #aaa7a2; cursor: not-allowed; text-decoration: line-through; }
 .detail-buy-row { display: grid; grid-template-columns: 128px 1fr; gap: 10px; margin-top: 26px; }
 .quantity-control { min-height: 48px; display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; border: 1px solid #deddda; border-radius: 999px; background: white; }
 .quantity-control button { height: 42px; border: 0; background: transparent; cursor: pointer; }
