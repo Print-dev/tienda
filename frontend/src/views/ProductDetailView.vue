@@ -19,30 +19,65 @@ const toast = ref('')
 let toastTimer
 const apiProduct = computed(() => productosStore.detalle)
 const options = computed(() => apiProduct.value?.opciones ?? [])
-const selectedOptions = ref({})
+const selectedOptionIds = ref({})
 const isColorOption = (option) => option?.tipo?.toLocaleLowerCase('es') === 'color'
   || option?.nombre?.toLocaleLowerCase('es').includes('color')
 const colorOption = computed(() => options.value.find(isColorOption))
-const selectedColor = computed(() => selectedOptions.value[colorOption.value?.nombre] ?? '')
 const sizeOption = computed(() => options.value.find((option) => /talla|tama|size/i.test(option.nombre ?? '')))
-const selectedSize = computed(() => selectedOptions.value[sizeOption.value?.nombre] ?? '')
+function selectedValueFor(option) {
+  return option?.valores?.find((value) => String(value.id) === String(selectedOptionIds.value[option.nombre])) ?? null
+}
+const selectedColorValueId = computed(() => selectedValueFor(colorOption.value)?.id ?? null)
+const selectedColor = computed(() => selectedValueFor(colorOption.value)?.valor ?? '')
+const selectedSize = computed(() => selectedValueFor(sizeOption.value)?.valor ?? '')
 const selectedOptionValueIds = computed(() => options.value
-  .map((option) => option.valores?.find((value) => value.valor === selectedOptions.value[option.nombre])?.id)
-  .filter((id) => id !== undefined))
+  .map((option) => selectedOptionIds.value[option.nombre])
+  .filter((id) => id !== undefined && id !== null))
+const variants = computed(() => apiProduct.value?.variantes ?? [])
 const currentVariant = computed(() => {
-  const variants = apiProduct.value?.variantes ?? []
-  const variant = variants.find((item) => selectedOptionValueIds.value.length === options.value.length
-    && selectedOptionValueIds.value.every((id) => item.opcion_valor_id?.includes(id)))
-    ?? (variants.length === 1 ? variants[0] : null)
+  const variant = variants.value.find((item) => selectedOptionValueIds.value.length === options.value.length
+    && selectedOptionValueIds.value.every((id) => item.opcion_valor_id?.some((optionId) => String(optionId) === String(id))))
+    ?? (options.value.length === 0 ? variants.value[0] : null)
   return variant ? { ...variant, sku: variant.sku, size: selectedSize.value, color: selectedColor.value } : null
+})
+const gallery = computed(() => {
+  const images = apiProduct.value?.productoImagenes ?? []
+  if (!images.length) return []
+
+  let colorVariantIds = null
+  if (colorOption.value && selectedColorValueId.value !== null) {
+    colorVariantIds = new Set(variants.value
+      .filter((variant) => variant.opcion_valor_id?.some((id) => String(id) === String(selectedColorValueId.value)))
+      .map((variant) => String(variant.id)))
+  }
+
+  const colorImages = colorVariantIds
+    ? images.filter((image) => image.producto_variante_id != null && colorVariantIds.has(String(image.producto_variante_id)))
+    : images.filter((image) => image.producto_variante_id != null)
+  const generalImages = images.filter((image) => image.producto_variante_id == null)
+  const source = colorImages.length ? colorImages : generalImages
+  const ordered = source
+    .filter((image) => image.url)
+    .map((image, index) => ({ image, index }))
+    .sort((a, b) => Number(a.image.orden ?? a.index) - Number(b.image.orden ?? b.index))
+  const seen = new Set()
+  return ordered
+    .map(({ image }) => image)
+    .filter((image) => {
+      if (seen.has(image.url)) return false
+      seen.add(image.url)
+      return true
+    })
+})
+const initialGalleryIndex = computed(() => {
+  const primaryIndex = gallery.value.findIndex((image) => image.is_primary)
+  return primaryIndex >= 0 ? primaryIndex : 0
 })
 const product = computed(() => {
   const source = apiProduct.value
   if (!source) return null
   const variant = currentVariant.value
-  const images = (source.productoImagenes ?? []).map((image) => image.url).filter(Boolean)
-  const variantImage = source.productoImagenes?.find((image) => image.producto_variante_id === variant?.id)?.url
-  const image = variantImage ?? images[0] ?? ''
+  const image = gallery.value[activeImage.value]?.url ?? gallery.value[initialGalleryIndex.value]?.url ?? ''
   return {
     ...source,
     name: source.nombre ?? source.name ?? '',
@@ -59,12 +94,6 @@ const product = computed(() => {
   }
 })
 const category = computed(() => product.value?.category ?? null)
-const gallery = computed(() => {
-  const productImages = apiProduct.value?.productoImagenes ?? []
-  const variantImage = productImages.find((image) => image.producto_variante_id === currentVariant.value?.id)?.url
-  const images = [variantImage, ...productImages.map((image) => image.url)].filter(Boolean)
-  return images.length ? [...new Set(images)] : [product.value?.image].filter(Boolean)
-})
 const selectedSku = computed(() => currentVariant.value?.sku ?? '')
 const discount = computed(() => {
   if (!product.value?.previousPrice || product.value.previousPrice <= product.value.price) return 0
@@ -101,24 +130,49 @@ watch(() => route.params.slug, (slug) => {
   if (slug) productosStore.fetchProductoPorSlug(String(slug))
 }, { immediate: true })
 
+function setOptionsFromVariant(productData, variant) {
+  selectedOptionIds.value = Object.fromEntries((productData.opciones ?? []).map((option) => {
+    const matchingId = variant?.opcion_valor_id?.find((id) => option.valores?.some((value) => String(value.id) === String(id)))
+    return [option.nombre, matchingId ?? option.valores?.[0]?.id ?? null]
+  }))
+}
+
+let initializedDetail = null
 watch(
   () => [apiProduct.value, route.query.variante],
   ([loadedProduct, requestedSku]) => {
     if (!loadedProduct) return
-    const variant = loadedProduct.variantes?.find((item) => item.sku === String(requestedSku ?? ''))
-      ?? loadedProduct.variantes?.[0]
-    selectedOptions.value = Object.fromEntries((loadedProduct.opciones ?? []).map((option) => {
-      const selectedId = variant?.opcion_valor_id?.find((id) => option.valores?.some((value) => value.id === id))
-      const selectedValue = option.valores?.find((value) => value.id === selectedId)?.valor
-        ?? option.valores?.[0]?.valor
-        ?? ''
-      return [option.nombre, selectedValue]
-    }))
-    activeImage.value = 0
-    quantity.value = 1
+    const productVariants = loadedProduct.variantes ?? []
+    const inStock = productVariants.filter((variant) => Number(variant.stock ?? 0) > 0)
+    const requestedVariant = productVariants.find((variant) => variant.sku === String(requestedSku ?? ''))
+
+    if (loadedProduct !== initializedDetail) {
+      initializedDetail = loadedProduct
+      const initialVariant = inStock.find((variant) => variant.is_default === true || variant.is_default === 1)
+        ?? (requestedVariant && Number(requestedVariant.stock ?? 0) > 0 ? requestedVariant : null)
+        ?? inStock[0]
+        ?? requestedVariant
+        ?? productVariants[0]
+        ?? null
+      setOptionsFromVariant(loadedProduct, initialVariant)
+      activeImage.value = 0
+      quantity.value = 1
+      return
+    }
+
+    // Un SKU nuevo en la URL puede venir de un enlace externo. Los cambios hechos
+    // desde los selectores ya coinciden con currentVariant y no reinician la galería.
+    if (requestedVariant && requestedVariant.sku !== currentVariant.value?.sku) {
+      setOptionsFromVariant(loadedProduct, requestedVariant)
+      quantity.value = 1
+    }
   },
   { immediate: true },
 )
+
+watch(selectedColorValueId, () => {
+  activeImage.value = initialGalleryIndex.value
+}, { flush: 'post' })
 
 watch(
   selectedSku,
@@ -130,43 +184,36 @@ watch(
 )
 
 function optionValueIsAvailable(option, value) {
-  const variants = apiProduct.value?.variantes ?? []
   const hasStock = (variant) => Number(variant.stock ?? 0) > 0
 
-  // Al cambiar de color se conserva la libertad de elegir cualquier color con stock;
-  // la talla se ajusta a una variante disponible de ese color.
+  // Los colores disponibles dependen de sus variantes con stock.
   if (isColorOption(option)) {
-    return variants.some((variant) => variant.opcion_valor_id?.includes(value.id) && hasStock(variant))
+    return variants.value.some((variant) => variant.opcion_valor_id?.some((id) => String(id) === String(value.id)) && hasStock(variant))
   }
 
   const otherSelectedIds = options.value
     .filter((otherOption) => otherOption.nombre !== option.nombre)
-    .map((otherOption) => otherOption.valores?.find((item) => item.valor === selectedOptions.value[otherOption.nombre])?.id)
+    .map((otherOption) => selectedOptionIds.value[otherOption.nombre])
     .filter((id) => id !== undefined)
 
-  return variants.some((variant) => hasStock(variant)
-    && variant.opcion_valor_id?.includes(value.id)
-    && otherSelectedIds.every((id) => variant.opcion_valor_id?.includes(id)))
+  return variants.value.some((variant) => hasStock(variant)
+    && variant.opcion_valor_id?.some((id) => String(id) === String(value.id))
+    && otherSelectedIds.every((id) => variant.opcion_valor_id?.some((optionId) => String(optionId) === String(id))))
 }
 
 function selectOption(option, value) {
   if (!optionValueIsAvailable(option, value)) return
 
-  const variants = apiProduct.value?.variantes ?? []
   const selectedIds = options.value
     .filter((otherOption) => otherOption.nombre !== option.nombre)
-    .map((otherOption) => otherOption.valores?.find((item) => item.valor === selectedOptions.value[otherOption.nombre])?.id)
+    .map((otherOption) => selectedOptionIds.value[otherOption.nombre])
     .filter((id) => id !== undefined)
-  const candidates = variants.filter((variant) => variant.opcion_valor_id?.includes(value.id))
-  const variant = candidates.find((candidate) => selectedIds.every((id) => candidate.opcion_valor_id?.includes(id)) && Number(candidate.stock ?? 0) > 0)
+  const candidates = variants.value.filter((variant) => variant.opcion_valor_id?.some((id) => String(id) === String(value.id)))
+  const variant = candidates.find((candidate) => selectedIds.every((id) => candidate.opcion_valor_id?.some((optionId) => String(optionId) === String(id))) && Number(candidate.stock ?? 0) > 0)
     ?? candidates.find((candidate) => Number(candidate.stock ?? 0) > 0)
   if (!variant) return
 
-  selectedOptions.value = Object.fromEntries(options.value.map((otherOption) => {
-    const valueId = variant.opcion_valor_id?.find((id) => otherOption.valores?.some((item) => item.id === id))
-    return [otherOption.nombre, otherOption.valores?.find((item) => item.id === valueId)?.valor ?? '']
-  }))
-  activeImage.value = 0
+  setOptionsFromVariant(apiProduct.value, variant)
 }
 
 function notify(message) {
@@ -209,20 +256,27 @@ onBeforeUnmount(() => {
       <section class="detail-layout" aria-labelledby="product-title">
         <div class="detail-gallery">
           <div class="detail-main-image">
-            <img :src="gallery[activeImage]" :alt="`${product.imageAlt}${selectedColor ? ` en color ${selectedColor}` : ''} — vista ${activeImage + 1}`" />
+            <img
+              v-if="gallery.length"
+              :src="gallery[activeImage]?.url ?? gallery[initialGalleryIndex]?.url"
+              :alt="gallery[activeImage]?.alt ?? `${product.imageAlt}${selectedColor ? ` en color ${selectedColor}` : ''} — vista ${activeImage + 1}`"
+            />
+            <div v-else class="detail-image-fallback" role="img" :aria-label="`Imagen no disponible para ${product.name}`">
+              <span>Imagen no disponible</span>
+            </div>
             <span v-if="product.badge" class="product-badge">{{ product.badge }}</span>
           </div>
           <div class="detail-thumbnails" role="group" aria-label="Galería del producto">
             <button
               v-for="(image, index) in gallery"
-              :key="image"
+              :key="image.id ?? image.url"
               class="detail-thumbnail"
               :class="{ 'is-active': activeImage === index }"
               type="button"
               :aria-label="`Mostrar imagen ${index + 1} de ${gallery.length}`"
               :aria-pressed="activeImage === index"
               @click="activeImage = index"
-            ><img :src="image" :alt="''" loading="lazy" /></button>
+            ><img :src="image.url" :alt="image.alt ?? ''" loading="lazy" /></button>
           </div>
         </div>
 
@@ -242,17 +296,24 @@ onBeforeUnmount(() => {
             class="detail-option"
             :class="{ 'detail-size-option': option === sizeOption }"
           >
-            <legend>{{ option.nombre }} <span>{{ selectedOptions[option.nombre] }}</span></legend>
+            <legend>
+              {{ option.nombre }}
+              <span>
+                {{ selectedValueFor(option)?.valor }}
+                <small v-if="isColorOption(option) && (selectedValueFor(option)?.color_hex ?? selectedValueFor(option)?.hex)">{{ selectedValueFor(option)?.color_hex ?? selectedValueFor(option)?.hex }}</small>
+              </span>
+            </legend>
             <div v-if="isColorOption(option)" class="detail-swatches">
               <button
                 v-for="value in option.valores"
                 :key="value.id"
                 class="detail-swatch"
-                :class="{ 'is-selected': selectedOptions[option.nombre] === value.valor }"
+                :class="{ 'is-selected': String(selectedOptionIds[option.nombre]) === String(value.id) }"
                 :style="{ '--swatch-color': colorForSwatch(value) }"
                 type="button"
-                :aria-label="value.valor"
-                :aria-pressed="selectedOptions[option.nombre] === value.valor"
+                :aria-label="`${value.valor}${value.color_hex ? `, ${value.color_hex}` : ''}`"
+                :title="`${value.valor}${value.color_hex ? ` · ${value.color_hex}` : ''}`"
+                :aria-pressed="String(selectedOptionIds[option.nombre]) === String(value.id)"
                 :disabled="!optionValueIsAvailable(option, value)"
                 @click="selectOption(option, value)"
               ></button>
@@ -262,9 +323,9 @@ onBeforeUnmount(() => {
                 v-for="value in option.valores"
                 :key="value.id"
                 class="detail-size"
-                :class="{ 'is-selected': selectedOptions[option.nombre] === value.valor }"
+                :class="{ 'is-selected': String(selectedOptionIds[option.nombre]) === String(value.id) }"
                 type="button"
-                :aria-pressed="selectedOptions[option.nombre] === value.valor"
+                :aria-pressed="String(selectedOptionIds[option.nombre]) === String(value.id)"
                 :disabled="!optionValueIsAvailable(option, value)"
                 @click="selectOption(option, value)"
               >{{ value.valor }}</button>
@@ -279,7 +340,7 @@ onBeforeUnmount(() => {
             </label>
             <button class="button button-dark detail-add-button" type="button" :disabled="!currentVariant || stock < 1" @click="addToBag">Agregar a la bolsa</button>
           </div>
-          <p class="detail-stock"><span class="stock-dot"></span>{{ stock }} disponibles en esta variante</p>
+          <p class="detail-stock"><span class="stock-dot"></span>{{ stock > 0 ? `${stock} disponibles en esta variante` : 'Agotado' }}</p>
           <div class="detail-shipping">
             <div><span class="shipping-icon" aria-hidden="true">↗</span><p><strong>Envío de demostración</strong><br />Entrega estimada en 2–5 días hábiles.</p></div>
             <div><span class="shipping-icon" aria-hidden="true">↺</span><p><strong>Cambios simples</strong><br />Solicítalos dentro de los primeros 30 días.</p></div>
