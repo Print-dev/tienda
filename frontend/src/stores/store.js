@@ -8,11 +8,7 @@ export {
   categories,
   colorsForProduct,
   formatPrice,
-  galleryForProduct,
-  heroSlides,
   products,
-  skuForSize,
-  skuForVariant,
   storeIdentity,
   variantForSku,
 } from '../data/storeData.js'
@@ -419,80 +415,11 @@ export const useAppStore = defineStore('app', ()=> {
       maximumFractionDigits: 0,
     }).format(amount)
 
-   const skuForSize = (product, size) => product.variantSkus?.[size] ?? product.sku
-
-   function colorsForProduct(product) {
-    return product?.availableColors ?? [product?.color].filter(Boolean)
-  }
-
-   function skuForVariant(product, size, color) {
-    if (!product?.sizes?.includes(size) || !colorsForProduct(product).includes(color)) return null
-    const baseSku = skuForSize(product, size)
-    if (color === product.color) return baseSku
-    const sourceToken = product.variantColorTokens?.[product.color]
-    const targetToken = product.variantColorTokens?.[color]
-    return sourceToken && targetToken ? baseSku.replace(sourceToken, targetToken) : null
-  }
-
-   function variantForSku(product, sku) {
-    if (!product || !sku) return null
-    for (const color of colorsForProduct(product)) {
-      for (const size of product.sizes) {
-        if (skuForVariant(product, size, color) === sku) return { color, size, sku }
-      }
-    }
-    return null
-  }
-
-  const extraProductViews = {
-    'polo-esencial': ['photo-1512436991641-6745cdb1723f', 'photo-1551488831-00ddcb6c6bd3'],
-    'camisa-lino': ['photo-1596755094514-f87e34085b2c', 'photo-1603252109303-2751441dd157'],
-    'jean-recto': ['photo-1541099649105-f69ad21f3246', 'photo-1515886657613-9f3515b0c78f'],
-    'zapatilla-canvas': ['photo-1525966222134-fcfa99b8ae77', 'photo-1519741497674-611481863552'],
-    'casaca-denim': ['photo-1516257984-b1b4d707412e', 'photo-1551028719-00167b16eac5'],
-    'bolso-diario': ['photo-1548036328-c9fa89d128fa', 'photo-1512436991641-6745cdb1723f'],
-    'polo-rayas': ['photo-1564859228273-274232fdb516', 'photo-1551488831-00ddcb6c6bd3'],
-    'casaca-urbana': ['photo-1529139574466-a303027c1d8b', 'photo-1516257984-b1b4d707412e'],
-  }
-
-  const alternateColorViews = {
-    'polo-esencial': { Negro: 'photo-1503342217505-b0a15ec3261c' },
-    'camisa-lino': { Blanco: 'photo-1603252109303-2751441dd157' },
-    'jean-recto': { Negro: 'photo-1539533018447-63fcce2678e3' },
-    'zapatilla-canvas': { Negro: 'photo-1525966222134-fcfa99b8ae77' },
-    'casaca-denim': { Negro: 'photo-1529139574466-a303027c1d8b' },
-    'polo-rayas': { Blanco: 'photo-1564859228273-274232fdb516' },
-    'casaca-urbana': { Negro: 'photo-1516257984-b1b4d707412e' },
-  }
-
-   function galleryForProduct(product, color = product?.color) {
-    if (!product) return []
-    const selectedView = alternateColorViews[product.id]?.[color]
-    const candidates = [
-      selectedView ? photo(selectedView, 1400) : product.image,
-      product.image,
-      ...(extraProductViews[product.id] ?? []).map((id) => photo(id, 1400)),
-    ]
-    const seen = new Set()
-    return candidates.filter((url) => {
-      if (!url) return false
-      const id = url.match(/images\.unsplash\.com\/([^?]+)/)?.[1] ?? url
-      if (seen.has(id)) return false
-      seen.add(id)
-      return true
-    }).slice(0, 4)
-  }
-
   return {
     productos,
     categorias,
     heroSlides,
     storeIdentity: { ...storeIdentity, mark: 'n.' },
     formatPrice,
-    skuForSize,
-    variantForSku,
-    extraProductViews,
-    alternateColorViews,
-    galleryForProduct,
   }
 })

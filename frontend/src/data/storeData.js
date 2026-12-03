@@ -206,33 +206,6 @@ export const products = [
   },
 ]
 
-export const heroSlides = [
-  {
-    eyebrow: 'NUEVA TEMPORADA · 01 / 03',
-    title: 'Vestirse bien\npuede ser simple.',
-    copy: 'Prendas cómodas, buenos cortes y espacio para ser tú.',
-    action: 'Explorar novedades',
-    image: photo('photo-1529139574466-a303027c1d8b', 2000),
-    position: 'center 38%',
-  },
-  {
-    eyebrow: 'HECHAS PARA EL DÍA A DÍA · 02 / 03',
-    title: 'Menos vueltas.\nMás estilo propio.',
-    copy: 'Encuentra esos básicos que combinan con todo lo que eres.',
-    action: 'Ver esenciales',
-    image: photo('photo-1539109136881-3be0616acf4b', 2000),
-    position: 'center 40%',
-  },
-  {
-    eyebrow: 'IDEAS PARA LLEVAR · 03 / 03',
-    title: 'Tu próximo\nfavorito está aquí.',
-    copy: 'Una selección de ropa y accesorios para moverte a tu manera.',
-    action: 'Descubrir la colección',
-    image: photo('photo-1515886657613-9f3515b0c78f', 2000),
-    position: 'center 36%',
-  },
-]
-
 export const formatPrice = (amount) =>
   new Intl.NumberFormat('es-PE', {
     style: 'currency',
@@ -240,13 +213,13 @@ export const formatPrice = (amount) =>
     maximumFractionDigits: 0,
   }).format(amount)
 
-export const skuForSize = (product, size) => product.variantSkus?.[size] ?? product.sku
+const skuForSize = (product, size) => product.variantSkus?.[size] ?? product.sku
 
 export function colorsForProduct(product) {
   return product?.availableColors ?? [product?.color].filter(Boolean)
 }
 
-export function skuForVariant(product, size, color) {
+function skuForVariant(product, size, color) {
   if (!product?.sizes?.includes(size) || !colorsForProduct(product).includes(color)) return null
   const baseSku = skuForSize(product, size)
   if (color === product.color) return baseSku
@@ -265,41 +238,3 @@ export function variantForSku(product, sku) {
   return null
 }
 
-const extraProductViews = {
-  'polo-esencial': ['photo-1512436991641-6745cdb1723f', 'photo-1551488831-00ddcb6c6bd3'],
-  'camisa-lino': ['photo-1596755094514-f87e34085b2c', 'photo-1603252109303-2751441dd157'],
-  'jean-recto': ['photo-1541099649105-f69ad21f3246', 'photo-1515886657613-9f3515b0c78f'],
-  'zapatilla-canvas': ['photo-1525966222134-fcfa99b8ae77', 'photo-1519741497674-611481863552'],
-  'casaca-denim': ['photo-1516257984-b1b4d707412e', 'photo-1551028719-00167b16eac5'],
-  'bolso-diario': ['photo-1548036328-c9fa89d128fa', 'photo-1512436991641-6745cdb1723f'],
-  'polo-rayas': ['photo-1564859228273-274232fdb516', 'photo-1551488831-00ddcb6c6bd3'],
-  'casaca-urbana': ['photo-1529139574466-a303027c1d8b', 'photo-1516257984-b1b4d707412e'],
-}
-
-const alternateColorViews = {
-  'polo-esencial': { Negro: 'photo-1503342217505-b0a15ec3261c' },
-  'camisa-lino': { Blanco: 'photo-1603252109303-2751441dd157' },
-  'jean-recto': { Negro: 'photo-1539533018447-63fcce2678e3' },
-  'zapatilla-canvas': { Negro: 'photo-1525966222134-fcfa99b8ae77' },
-  'casaca-denim': { Negro: 'photo-1529139574466-a303027c1d8b' },
-  'polo-rayas': { Blanco: 'photo-1564859228273-274232fdb516' },
-  'casaca-urbana': { Negro: 'photo-1516257984-b1b4d707412e' },
-}
-
-export function galleryForProduct(product, color = product?.color) {
-  if (!product) return []
-  const selectedView = alternateColorViews[product.id]?.[color]
-  const candidates = [
-    selectedView ? photo(selectedView, 1400) : product.image,
-    product.image,
-    ...(extraProductViews[product.id] ?? []).map((id) => photo(id, 1400)),
-  ]
-  const seen = new Set()
-  return candidates.filter((url) => {
-    if (!url) return false
-    const id = url.match(/images\.unsplash\.com\/([^?]+)/)?.[1] ?? url
-    if (seen.has(id)) return false
-    seen.add(id)
-    return true
-  }).slice(0, 4)
-}

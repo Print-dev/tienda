@@ -79,7 +79,7 @@ class ProductoDetalleResource extends JsonResource
                 'valores' => $values->map(fn ($v) => [
                     'id'        => $v->id,
                     'valor'     => $v->valor,
-                    //'color_hex' => $v->color_hex,
+                    'color_hex' => $v->color_hex,
                 ])->values(),
             ])
             ->values()

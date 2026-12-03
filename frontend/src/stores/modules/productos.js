@@ -64,6 +64,42 @@ export const useProductosStore = defineStore('productos', () => {
 
     let detalleController = null
 
+    const relacionados = ref([])
+    const relacionadosLoading = ref(false)
+    const relacionadosError = ref('')
+    let relacionadosController = null
+
+    async function fetchProductosRelacionados(slug) {
+        relacionadosController?.abort()
+        const current = new AbortController()
+        relacionadosController = current
+        relacionados.value = []
+        relacionadosLoading.value = true
+        relacionadosError.value = ''
+
+        try {
+            const { data } = await api.get(`/productos/${encodeURIComponent(slug)}/related`, {
+                signal: current.signal
+            })
+            relacionados.value = data.data ?? []
+        } catch (err) {
+            if (err.code === 'ERR_CANCELED') return
+            console.error(err)
+            relacionadosError.value = 'No se pudieron cargar los productos relacionados.'
+        } finally {
+            if (relacionadosController === current) {
+                relacionadosLoading.value = false
+                relacionadosController = null
+            }
+        }
+    }
+
+    function cancelRelacionados() {
+        relacionadosController?.abort()
+        relacionadosController = null
+        relacionadosLoading.value = false
+    }
+
     async function fetchProductoPorSlug(slug) {
         // Si el usuario cambia de producto antes de que llegue la respuesta anterior, se cancela
         detalleController?.abort()
@@ -221,5 +257,10 @@ export const useProductosStore = defineStore('productos', () => {
         detalleNoEncontrado,
         fetchProductoPorSlug,
         cancelDetalle,
+        relacionados,
+        relacionadosLoading,
+        relacionadosError,
+        fetchProductosRelacionados,
+        cancelRelacionados,
     }
 })

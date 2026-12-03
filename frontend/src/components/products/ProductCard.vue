@@ -3,25 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAppStore } from '../../stores/store'
 
-const { formatPrice, galleryForProduct } = useAppStore()
+const { formatPrice } = useAppStore()
 const props = defineProps({ product: { type: Object, required: true }, favorite: Boolean })
 const emit = defineEmits(['favorite'])
 
 const selectedColor = ref('')
-const fallbackSwatches = {
-  negro: '#202020',
-  blanco: '#e9e7e1',
-  marfil: '#e9e4d9',
-  rojo: '#a83a32',
-  oliva: '#72745b',
-  verde: '#388e3c',
-  azul: '#43566d',
-  celeste: '#87ceeb',
-  marino: '#27394e',
-  arena: '#bba98f',
-  beige: '#d6c3a5',
-  rosa: '#e8a0bf',
-}
 
 const productName = computed(() => props.product.name ?? props.product.nombre ?? '')
 const brandName = computed(() => {
@@ -31,41 +17,16 @@ const brandName = computed(() => {
 const productPrice = computed(() => props.product.price ?? props.product.precio_vigente ?? 0)
 const previousPrice = computed(() => props.product.previousPrice ?? props.product.precio_anterior ?? null)
 
-function colorHexFor(name) {
-  const normalized = String(name ?? '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  return Object.entries(fallbackSwatches).find(([color]) => normalized.includes(color))?.[1] ?? '#cccccc'
-}
-
-function skuForColor(name) {
-  const baseSku = props.product.sku
-  const baseToken = props.product.variantColorTokens?.[props.product.color]
-  const selectedToken = props.product.variantColorTokens?.[name]
-  if (baseSku && baseToken && selectedToken) return baseSku.replace(baseToken, selectedToken)
-  return baseSku ?? ''
-}
-
 const colorOptions = computed(() => {
-  if (Array.isArray(props.product.colores)) {
-    return props.product.colores.map((color) => {
-      const name = color.nombre ?? color.valor ?? color.name
-      return {
-        name,
-        hex: color.color_hex ?? color.hex ?? colorHexFor(name),
-        image: color.imagen ?? color.image ?? '',
-        alt: color.alt ?? '',
-        sku: color.sku ?? '',
-      }
-    }).filter((color) => color.name)
-  }
+  if (!Array.isArray(props.product.colores)) return []
 
-  const names = props.product.availableColors ?? [props.product.color].filter(Boolean)
-  return names.map((name) => ({
-    name,
-    hex: colorHexFor(name),
-    image: galleryForProduct(props.product, name)?.[0] ?? '',
-    alt: '',
-    sku: skuForColor(name),
-  }))
+  return props.product.colores.map((color) => ({
+    name: color.nombre ?? color.valor ?? color.name,
+    hex: color.color_hex,
+    image: color.imagen ?? color.image ?? '',
+    alt: color.alt ?? '',
+    sku: color.sku ?? '',
+  })).filter((color) => color.name && color.hex)
 })
 
 watch(

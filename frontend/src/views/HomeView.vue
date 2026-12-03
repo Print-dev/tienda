@@ -18,7 +18,7 @@ const { productos, categorias, storeIdentity, formatPrice } = appStore
 const { lines, favorites, itemCount, subtotal, remove, toggleFavorite, productForLine } = useShoppingBag()
 
 appStore.categorias.fetchCategories()
-onMounted(() => appStore.productos.fetchProductsRecomendados())
+onMounted(() => appStore.productos.fetchProductsRecomendados()) // es lo que aparece en recomendados de homeView
 
 const query = ref('')
 const cartOpen = ref(false)

@@ -2,23 +2,24 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppHeader from '../components/common/AppHeader.vue'
+import RelatedProducts from '../components/products/RelatedProducts.vue'
 import { useShoppingBag } from '../composables/useShoppingBag'
 import { useAppStore } from '../stores/store.js'
-import { useProductosStore } from '../stores/modules/productos.js'
-const route = useRoute()
-const router = useRouter()
+const route = useRoute() // sirve para acceder a la ruta actual y sus parámetros desde el script
+//RouterLink se usa mas para navegar a otras rutas desde el template, Se utiliza cuando quieres cambiar de página mediante un enlace o botón en el HTML. ejemplo <RouterLink :to="{ name: 'home' }">Inicio</RouterLink> para ir a la página de inicio (MENU DE NAVEGACION)
+const router = useRouter() // sirve para navegar a otras rutas desde el script, Se utiliza cuando quieres cambiar de página mediante una acción o condición dentro de JavaScript. ejemplo router.push({ name: 'home' }) para ir a la página de inicio
+// INICIALIZACIÓN DE STORES Y COMPOSABLES
 const appStore = useAppStore()
-const productosStore = useProductosStore()
 const formatPrice = appStore.formatPrice
 const storeIdentity = appStore.storeIdentity
-const { lines, favorites, itemCount, subtotal, add, remove, productForLine } = useShoppingBag()
-const quantity = ref(1)
-const activeImage = ref(0)
-const cartOpen = ref(false)
-const toast = ref('')
-let toastTimer
-const apiProduct = computed(() => productosStore.detalle)
-const options = computed(() => apiProduct.value?.opciones ?? [])
+const { lines, favorites, itemCount, subtotal, add, remove, productForLine, toggleFavorite } = useShoppingBag()
+// ESTADOS LOCALES
+const quantity = ref(1) // cantidad que se quiere comprar; comienza en 1
+const activeImage = ref(0) //activeImage
+const toast = ref('') //texto del aviso temporal, por ejemplo, tras agregar un producto.
+let toastTimer // identificador del temporizador que oculta el aviso. Se usa con window.setTimeout y se limpia al salir de la vista.
+const apiProduct = computed(() => appStore.productos.detalle) // producto de detalle cargado en appStore.productos
+const options = computed(() => apiProduct.value?.opciones ?? []) //opciones disponibles del producto, como color y talla; si todavía no existen, devuelve una lista vacía.
 const selectedOptionIds = ref({})
 const isColorOption = (option) => option?.tipo?.toLocaleLowerCase('es') === 'color'
   || option?.nombre?.toLocaleLowerCase('es').includes('color')
@@ -93,6 +94,7 @@ const product = computed(() => {
     sizes: [],
   }
 })
+const relatedProducts = computed(() => appStore.productos.relacionados ?? [])
 const category = computed(() => product.value?.category ?? null)
 const selectedSku = computed(() => currentVariant.value?.sku ?? '')
 const discount = computed(() => {
@@ -100,34 +102,12 @@ const discount = computed(() => {
   return Math.round((1 - product.value.price / product.value.previousPrice) * 100)
 })
 const stock = computed(() => Number(currentVariant.value?.stock ?? 0))
-const swatchPalette = {
-  negro: '#000000',
-  blanco: '#ffffff',
-  marfil: '#e9e4d9',
-  rojo: '#d32f2f',
-  oliva: '#72745b',
-  azul: '#1565c0',
-  marino: '#27394e',
-  arena: '#bba98f',
-  beige: '#d6c3a5',
-  celeste: '#87ceeb',
-  rosa: '#e8a0bf',
-  verde: '#388e3c',
-}
-
-function colorForSwatch(value) {
-  const apiColor = value?.color_hex ?? value?.hex ?? value?.color
-  if (typeof apiColor === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(apiColor)) return apiColor
-
-  const label = value?.valor ?? value
-  if (typeof label === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(label)) return label
-  const key = String(label ?? '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  return Object.entries(swatchPalette).find(([name]) => key.includes(name))?.[1] ?? '#bba98f'
-}
-
 
 watch(() => route.params.slug, (slug) => {
-  if (slug) productosStore.fetchProductoPorSlug(String(slug))
+  if (slug) {
+    appStore.productos.fetchProductoPorSlug(String(slug))
+    appStore.productos.fetchProductosRelacionados(String(slug))
+  }
 }, { immediate: true })
 
 function setOptionsFromVariant(productData, variant) {
@@ -232,7 +212,8 @@ function addToBag() {
 
 onBeforeUnmount(() => {
   window.clearTimeout(toastTimer)
-  productosStore.cancelDetalle()
+  appStore.productos.cancelDetalle()
+  appStore.productos.cancelRelacionados()
 })
 </script>
 
@@ -241,7 +222,7 @@ onBeforeUnmount(() => {
     <AppHeader
       :cart-count="itemCount"
       :favorite-count="favorites.length"
-      @toggle-cart="cartOpen = !cartOpen"
+      
       @show-favorites="router.push({ name: 'home', hash: '#recomendados' })"
       @notify="notify"
     />
@@ -309,7 +290,7 @@ onBeforeUnmount(() => {
                 :key="value.id"
                 class="detail-swatch"
                 :class="{ 'is-selected': String(selectedOptionIds[option.nombre]) === String(value.id) }"
-                :style="{ '--swatch-color': colorForSwatch(value) }"
+                :style="{ '--swatch-color': value.color_hex || 'transparent' }"
                 type="button"
                 :aria-label="`${value.valor}${value.color_hex ? `, ${value.color_hex}` : ''}`"
                 :title="`${value.valor}${value.color_hex ? ` · ${value.color_hex}` : ''}`"
@@ -350,16 +331,18 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
-    <main v-else-if="productosStore.detalleLoading" class="detail-not-found page-wrap" aria-live="polite">
+
+
+    <main v-else-if="appStore.productos.detalleLoading" class="detail-not-found page-wrap" aria-live="polite">
       <span class="eyebrow">NOMA · TIENDA</span>
       <h1>Cargando producto…</h1>
     </main>
 
-    <main v-else-if="productosStore.detalleError" class="detail-not-found page-wrap" role="alert">
+    <main v-else-if="appStore.productos.detalleError" class="detail-not-found page-wrap" role="alert">
       <span class="eyebrow">NOMA · TIENDA</span>
       <h1>No pudimos cargar este producto.</h1>
-      <p>{{ productosStore.detalleError }}</p>
-      <button class="button button-dark" type="button" @click="productosStore.fetchProductoPorSlug(String(route.params.slug))">Volver a intentar</button>
+      <p>{{ appStore.productos.detalleError }}</p>
+      <button class="button button-dark" type="button" @click="appStore.productos.fetchProductoPorSlug(String(route.params.slug))">Volver a intentar</button>
     </main>
 
     <main v-else class="detail-not-found page-wrap">
@@ -369,23 +352,14 @@ onBeforeUnmount(() => {
       <RouterLink class="button button-dark" :to="{ name: 'home' }">Volver a la tienda</RouterLink>
     </main>
 
-    <footer class="detail-footer"><div class="page-wrap"><RouterLink class="wordmark" :to="{ name: 'home' }"><span class="wordmark-mark">{{ storeIdentity.mark }}</span>{{ storeIdentity.name }}</RouterLink><span>Ropa para todos los días.</span><RouterLink :to="{ name: 'home' }">Seguir explorando</RouterLink></div></footer>
+    <RelatedProducts
+      v-if="product && relatedProducts.length"
+      :products="relatedProducts"
+      :favorites="favorites"
+      @favorite="toggleFavorite"
+    />
 
-    <Transition name="cart-pop">
-      <aside v-if="cartOpen" class="cart-popover" aria-label="Resumen de la bolsa">
-        <div class="cart-popover-heading"><div><span class="eyebrow">TU SELECCIÓN</span><h2>Tu bolsa <span>({{ itemCount }})</span></h2></div><button class="plain-icon" type="button" aria-label="Cerrar bolsa" @click="cartOpen = false">×</button></div>
-        <p v-if="!lines.length" class="cart-empty">Todavía no has agregado prendas.<br />Hay algo para cada día.</p>
-        <div v-else class="cart-lines">
-          <div v-for="line in lines" :key="`${line.id}-${line.sku}`" class="cart-line">
-            <img :src="productForLine(line).image" :alt="productForLine(line).imageAlt" />
-            <div class="cart-line-copy"><strong>{{ line.name }}</strong><span>{{ line.color }} · {{ line.sku }}</span><span>{{ line.quantity }} × {{ formatPrice(line.price) }}</span></div>
-            <button class="plain-icon remove-line" type="button" :aria-label="`Quitar ${line.name}`" @click="remove(line.id, line.sku)">×</button>
-          </div>
-          <div class="cart-subtotal"><span>Subtotal</span><strong>{{ formatPrice(subtotal) }}</strong></div>
-        </div>
-        <RouterLink class="button button-dark cart-continue" :to="{ name: 'home' }" @click="cartOpen = false">Seguir explorando</RouterLink>
-      </aside>
-    </Transition>
+    <footer class="detail-footer"><div class="page-wrap"><RouterLink class="wordmark" :to="{ name: 'home' }"><span class="wordmark-mark">{{ storeIdentity.mark }}</span>{{ storeIdentity.name }}</RouterLink><span>Ropa para todos los días.</span><RouterLink :to="{ name: 'home' }">Seguir explorando</RouterLink></div></footer>
     <Transition name="toast"><div v-if="toast" class="toast-message" role="status">{{ toast }}<button type="button" aria-label="Cerrar aviso" @click="toast = ''">×</button></div></Transition>
   </div>
 </template>
