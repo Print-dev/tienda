@@ -12,7 +12,15 @@ class CategoriaController extends Controller
     public function index()
     {
         $categories = Categoria::active()->roots()
-            ->with(['children' => fn ($q) => $q->where('estado', 'activo')->orderBy('posicion')])
+        // SOLAMENTE CON WITH PONEMOS EL NOMBRE DE LAS RELACIONES ELOQUET DEL MODELO Y NO DE LAS CLAVES JSON DEL RESOURCE
+            ->with([
+                'parent',
+                // cargamos childre para ver las subcategorias hijas
+                'children' => fn ($q) => $q->where('estado', 'activo')->orderBy('posicion'),
+                'children.parent',
+                'children.children' => fn ($q) => $q->where('estado', 'activo')->orderBy('posicion'),
+                'children.children.parent.parent',
+            ])
             ->orderBy('posicion')
             ->get();
 

@@ -5,26 +5,56 @@ import AppHeader from '../components/common/AppHeader.vue'
 import CatalogFilters from '../components/catalog/CatalogFilters.vue'
 import ProductCard from '../components/products/ProductCard.vue'
 import { useShoppingBag } from '../composables/useShoppingBag'
-import { categories, colorsForProduct, formatPrice, products } from '../stores/store.js'
+//import { categories, colorsForProduct, formatPrice, products } from '../stores/store.js'
+import { useAppStore, colorsForProduct, formatPrice } from '../stores/store.js'
 
 const route = useRoute()
 const router = useRouter()
+const categorias = useAppStore().categorias?.items
+const productos = useAppStore().productos?.items
+//console.log("param slug > ", route.params.slug);
 const { favorites, itemCount, toggleFavorite } = useShoppingBag()
-const initialCategory = () => categories.some((category) => category.slug === route.params.slug) ? route.params.slug : ''
+const initialCategory = () => categorias.some((category) => category.slug === route.params.slug) ? route.params.slug : '' // ejem: polos, ropa, zapatillas, etc
 const filters = ref({ category: initialCategory(), subcategory: '', search: '', minPrice: '', maxPrice: '', brands: [], sizes: [], colors: [], sort: 'relevance' })
 const filtersOpen = ref(false)
 const visibleLimit = ref(4)
 const toast = ref('')
 let toastTimer
 
-const categoryOptions = computed(() => categories.map((category) => ({
-  ...category,
-  subcategories: [...new Set(products.filter((product) => product.category === category.slug).map((product) => product.subcategory).filter(Boolean))],
+// CATEGORIAS Y SUBCATEGORIAS
+// construye una lista de categorías y añade a cada una sus subcategorías, eliminando duplicados
+const categoryOptions = computed(() => categorias.map((category) => ({
+  ...category, //copia sus propiedades, como name y slug.
+  // ejemplo: 
+ /*  const category = {
+      name: 'Polos',
+      slug: 'polos',
+      subcategories: ['Urbano', 'Clásico'],
+    } */
+   /* 
+   const productos = [
+  { nombre: 'Polo urbano', categoria: { slug: 'polos' }, subcategory: 'Urbano' },
+  { nombre: 'Polo clásico', categoria: { slug: 'polos' }, subcategory: 'Clásico' },
+  { nombre: 'Otro polo urbano', categoria: { slug: 'polos' }, subcategory: 'Urbano' },
+  { nombre: 'Bolso', categoria: { slug: 'accesorios' }, subcategory: 'Bolsos' },
+  { nombre: 'Polo sin subcategoría', categoria: { slug: 'polos' }, subcategory: '' },
+] */
+  subcategories: [...new Set(
+    productos.
+    filter((product) => product.categoria?.slug === category.slug) // filtra todos los que contenga el slug polos, el bolso no, asi que solo tendriamos 4 elementos
+    .map((product) => product.subcategory) // extrae solo subcategorias: ['Urbano', 'Clásico', 'Urbano', '']
+    .filter(Boolean))], // elimina el valor vacio: '', asi que solo tendriamos ['Urbano', 'Clásico', 'Urbano']
+    // y con Set eliminamos duplicados, asi que solo tendriamos ['Urbano', 'Clásico']
+  // practicamente esto solamente filtra los productos que pertenecen a la categoria actual y luego extrae sus subcategorias, eliminando duplicados con Set y filtrando los valores nulos o vacios con filter(Boolean)
+  // ejemplo de resultado: { name: 'Polos', slug: 'polos', subcategories: ['Urbano', 'Clásico'] }
 })))
-const brandOptions = computed(() => [...new Set(products.map((product) => product.brand))].sort((a, b) => a.localeCompare(b, 'es')))
+//ME QUEDE ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA , SOLO QUEDA REVISAR ESTE CODIGO APARTIR DE ABAJO
+// OPCION PARA FILTRAR POR MARCA
+const brandOptions = computed(() => [...new Set(productos.map((product) => product.marca?.nombre))].sort((a, b) => a.localeCompare(b, 'es')))
+// OPCION PARA FILTRAR POR TALLA
 const sizeOptions = computed(() => {
   const order = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '28', '30', '32', '34', '36', '37', '38', '39', '40', '41', '42', 'Única']
-  const present = new Set(products.flatMap((product) => product.sizes ?? []))
+  const present = new Set(productos.flatMap((product) => product.sizes ?? []))
   return order.filter((size) => present.has(size))
 })
 const colorOptions = computed(() => [...new Set(products.flatMap((product) => colorsForProduct(product)))].sort((a, b) => a.localeCompare(b, 'es')))

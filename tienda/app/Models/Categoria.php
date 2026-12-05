@@ -45,10 +45,11 @@ class Categoria extends Model
         return $this->belongsTo(Categoria::class, 'categoria_id');
     }
     //Una colección de categorías hijas
-    public function subcategorias(): HasMany
+    // la comento porque no llama a la forein key correcta, y no se usa en el proyecto
+    /* public function subcategorias(): HasMany
     {
         return $this->hasMany(Categoria::class, 'categoria_id');
-    }
+    } */
         public function scopeActive($query)
     {
         return $query->where('estado', 'activo');

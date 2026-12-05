@@ -5,12 +5,12 @@ import { useProductosStore } from "./modules/productos.js";
 // Compatibilidad temporal con vistas y composables que aún consumen datos mock
 // mediante imports directos. El Home ya obtiene sus datos del store global.
 export {
-  categories,
+  //categories,
   colorsForProduct,
   formatPrice,
-  products,
   storeIdentity,
   variantForSku,
+  products
 } from '../data/storeData.js'
 
  

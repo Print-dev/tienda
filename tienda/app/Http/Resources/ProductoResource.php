@@ -24,6 +24,14 @@ class ProductoResource extends JsonResource
                 'nombre' => $this->marca->nombre,
                 'slug' => $this->marca->slug,
             ] : null),
+            'categoria' => $this->whenLoaded('categoria', fn () => $this->categoria ? [
+                'nombre' => $this->categoria->nombre,
+                'slug' => $this->categoria->slug,
+            ]: null),
+            'subcategoria' => $this->whenLoaded('categoria', fn () => $this->categoria && $this->categoria->categoriaPadre ? [
+                'nombre' => $this->categoria->categoriaPadre->nombre,
+                'slug' => $this->categoria->categoriaPadre->slug,
+            ]: null),
             /* 'categoria' => $this->whenLoaded('categoria', fn () => $this->categoria ? [
                 'nombre' => $this->categoria->nombre,
                 'slug' => $this->categoria->slug,
