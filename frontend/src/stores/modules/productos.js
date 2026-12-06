@@ -37,8 +37,11 @@ export const useProductosStore = defineStore('productos', () => {
                 signal: current.signal //escucha esta señal; si se cancela, corta la petición
             })
 
-            items.value = data.data
-            meta.value = data.meta
+            const nextItems = data.data ?? []
+            items.value = page > 1
+                ? [...items.value, ...nextItems.filter((next) => !items.value.some((item) => (next.id != null && item.id === next.id) || (next.slug && item.slug === next.slug)))]
+                : nextItems
+            meta.value = data.meta ?? meta.value
         } catch (err) {
             // Una petición cancelada no es un error real
             if (err.code === 'ERR_CANCELED') return

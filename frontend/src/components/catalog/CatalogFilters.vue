@@ -8,6 +8,7 @@ const props = defineProps({
   brands: { type: Array, required: true },
   sizes: { type: Array, required: true },
   colors: { type: Array, required: true },
+  showPrice: { type: Boolean, default: true },
   open: Boolean,
 })
 const emit = defineEmits(['update:filters', 'close', 'clear'])
@@ -53,7 +54,7 @@ function setCategory(value) {
       <option v-for="subcategory in subcategories" :key="subcategory" :value="subcategory">{{ subcategory }}</option>
     </select>
 
-    <section class="catalog-filter-group" aria-labelledby="price-filter-title">
+    <section v-if="showPrice" class="catalog-filter-group" aria-labelledby="price-filter-title">
       <h3 id="price-filter-title">Precio</h3>
       <div class="catalog-price-fields">
         <label><span>Desde</span><span class="catalog-price-input"><span>S/</span><input type="number" min="0" inputmode="numeric" aria-label="Precio mínimo" :value="filters.minPrice" @input="update('minPrice', $event.target.value)"></span></label>

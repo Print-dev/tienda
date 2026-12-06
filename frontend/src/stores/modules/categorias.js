@@ -16,7 +16,7 @@ export const useCategoriasStore = defineStore('categorias', () => {
   })
 
   async function fetchCategories() {
-    if (items.value.length) return
+    if (items.value.length || loading.value) return
 
     loading.value = true
     try {

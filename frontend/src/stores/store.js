@@ -4,13 +4,13 @@ import { useProductosStore } from "./modules/productos.js";
 
 // Compatibilidad temporal con vistas y composables que aún consumen datos mock
 // mediante imports directos. El Home ya obtiene sus datos del store global.
-export {
+/* export {
   //categories,
   formatPrice,
   storeIdentity,
   variantForSku,
   products
-} from '../data/storeData.js'
+} from '../data/storeData.js' */
 
  
 export const useAppStore = defineStore('app', ()=> {
@@ -420,6 +420,16 @@ export const useAppStore = defineStore('app', ()=> {
       currency: 'PEN',
       maximumFractionDigits: 0,
     }).format(amount)
+
+    function variantForSku(product, sku) {
+      if (!product || !sku) return null
+      for (const color of mockColorsForProduct(product)) {
+        for (const size of product.sizes) {
+          if (skuForVariant(product, size, color) === sku) return { color, size, sku }
+        }
+      }
+      return null
+    }
 
   return {
     productos,

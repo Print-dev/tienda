@@ -14,7 +14,12 @@ const brandName = computed(() => {
   const brand = props.product.brand ?? props.product.marca
   return typeof brand === 'string' ? brand : brand?.nombre ?? ''
 })
-const productPrice = computed(() => props.product.price ?? props.product.precio_vigente ?? 0)
+const productPrice = computed(() => {
+  const value = props.product.price ?? props.product.precio_vigente
+  if (value === null || value === undefined || value === '') return null
+  const price = Number(value)
+  return Number.isFinite(price) ? price : null
+})
 const previousPrice = computed(() => props.product.previousPrice ?? props.product.precio_anterior ?? null)
 
 const colorOptions = computed(() => {
@@ -46,14 +51,17 @@ const imageAlt = computed(() => selectedColorOption.value?.alt || props.product.
 const detailLocation = computed(() => ({
   name: 'product',
   params: { slug: props.product.slug },
-  query: { variante: selectedColorOption.value?.sku || props.product.sku },
+  ...(selectedColorOption.value?.sku || props.product.sku
+    ? { query: { variante: selectedColorOption.value?.sku || props.product.sku } }
+    : {}),
 }))
 </script>
 
 <template>
   <article class="product-card">
     <div class="product-card-image-wrap">
-      <img class="product-card-image" :src="imageSrc" :alt="imageAlt" :style="{ objectPosition: product.imagePosition }" loading="lazy" />
+      <img v-if="imageSrc" class="product-card-image" :src="imageSrc" :alt="imageAlt" :style="{ objectPosition: product.imagePosition }" loading="lazy" />
+      <div v-else class="product-card-image-fallback" role="img" :aria-label="`${productName}: imagen no disponible`"><span>Imagen no disponible</span></div>
       <!-- <span v-if="product.badge" class="product-badge">{{ product.badge }}</span> -->
       <button class="favorite-button" :class="{ 'is-favorite': favorite }" type="button" :aria-label="favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'" :aria-pressed="favorite" @click.stop="emit('favorite', product.id)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 5.8a5 5 0 0 0-7.1 0L12 7l-1.2-1.2a5 5 0 0 0-7.1 7.1L12 21l8.3-8.1a5 5 0 0 0 0-7.1Z" /></svg>
@@ -62,7 +70,7 @@ const detailLocation = computed(() => ({
     <div class="product-card-copy">
       <div class="product-card-heading">
         <span class="product-card-name">{{ productName }}</span>
-        <span class="product-price">{{ formatPrice(productPrice) }}</span>
+        <span class="product-price">{{ productPrice === null ? 'Precio no disponible' : formatPrice(productPrice) }}</span>
       </div>
       <div class="product-card-meta">
         <span>{{ brandName }}<template v-if="selectedColor"> · {{ selectedColor }}</template></span>

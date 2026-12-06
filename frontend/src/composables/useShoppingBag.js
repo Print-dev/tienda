@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
-import { products } from '../stores/store'
+import { useAppStore } from '../stores/store'
+
+const appStore = useAppStore()
 
 const readSaved = (key, fallback) => {
   if (typeof localStorage === 'undefined') return fallback
