@@ -69,18 +69,22 @@ const sizeOptions = computed(() => {
   const present = new Set(productos.flatMap(sizesForProduct))
   return order.filter((size) => present.has(size))
 })
+// aqui solo filtramos los colores disponibles de los productos, eliminando duplicados y ordenandolos alfabeticamente
 const colorOptions = computed(() => [...new Set(productos.flatMap(colorsForProduct))].sort((a, b) => a.localeCompare(b, 'es')))
-const category = computed(() => categories.find((item) => item.slug === route.params.slug) ?? null)
-const pageTitle = computed(() => category.value?.name ?? (route.params.slug === 'novedades' ? 'Novedades' : route.params.slug === 'ropa' ? 'Toda la ropa' : 'Todos los productos'))
-const pageIntro = computed(() => category.value?.description ?? 'Encuentra prendas para acompañar tus días, a tu propio ritmo.')
+// aqui obtenemos la categoria actual segun el slug de la ruta, si no existe, devuelve null
+const category = computed(() => categorias.find((item) => item.slug === route.params.slug) ?? null)
+
+const pageTitle = computed(() => category.slug ?? (route.params.slug === 'novedades' ? 'Novedades' : route.params.slug === 'ropa' ? 'Toda la ropa' : 'Todos los productos'))
+const pageIntro = computed(() => category.descripcion ?? 'Encuentra prendas para acompañar tus días, a tu propio ritmo.')
 
 const filteredProducts = computed(() => {
   const selected = filters.value
   const term = selected.search.trim().toLocaleLowerCase('es')
-  let result = products.filter((product) => {
-    const matchesSearch = !term || [product.name, product.brand, product.color, product.category, product.subcategory, product.description]
+  let result = productos.filter((product) => {
+    //ME QUEDE ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA REVISAR LO DE ABAJO Q COINCIDA CADA NOMBRE, MARCA,COLOR, ETC
+    const matchesSearch = !term || [product.nombre, product.marca, product.color, product.categoria, product.subcategoria, product.descripcion]
       .some((value) => value?.toLocaleLowerCase('es').includes(term))
-    const matchesCategory = !selected.category || product.category === selected.category
+    const matchesCategory = !selected.category || product.categoria === selected.category
     const matchesSubcategory = !selected.subcategory || product.subcategory === selected.subcategory
     const minimum = selected.minPrice === '' ? null : Number(selected.minPrice)
     const maximum = selected.maxPrice === '' ? null : Number(selected.maxPrice)

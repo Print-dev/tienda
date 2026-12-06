@@ -19,6 +19,7 @@ class CategoriaResource extends JsonResource
         return [
             'id'          => $this->id,
             'nombre'        => $this->nombre,
+            'descripcion' => $this->descripcion,
             'slug'        => $this->slug,
             'imagen'       => Media::url($this->imagen),
             'posicion'      => $this->posicion,
