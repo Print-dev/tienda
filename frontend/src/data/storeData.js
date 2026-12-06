@@ -215,12 +215,12 @@ export const formatPrice = (amount) =>
 
 const skuForSize = (product, size) => product.variantSkus?.[size] ?? product.sku
 
-export function colorsForProduct(product) {
+function mockColorsForProduct(product) {
   return product?.availableColors ?? [product?.color].filter(Boolean)
 }
 
 function skuForVariant(product, size, color) {
-  if (!product?.sizes?.includes(size) || !colorsForProduct(product).includes(color)) return null
+  if (!product?.sizes?.includes(size) || !mockColorsForProduct(product).includes(color)) return null
   const baseSku = skuForSize(product, size)
   if (color === product.color) return baseSku
   const sourceToken = product.variantColorTokens?.[product.color]
@@ -230,7 +230,7 @@ function skuForVariant(product, size, color) {
 
 export function variantForSku(product, sku) {
   if (!product || !sku) return null
-  for (const color of colorsForProduct(product)) {
+  for (const color of mockColorsForProduct(product)) {
     for (const size of product.sizes) {
       if (skuForVariant(product, size, color) === sku) return { color, size, sku }
     }

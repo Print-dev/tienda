@@ -6,7 +6,6 @@ import { useProductosStore } from "./modules/productos.js";
 // mediante imports directos. El Home ya obtiene sus datos del store global.
 export {
   //categories,
-  colorsForProduct,
   formatPrice,
   storeIdentity,
   variantForSku,
@@ -29,6 +28,13 @@ export const useAppStore = defineStore('app', ()=> {
    const categorias = useCategoriasStore();
    // productos recomendados
   const productos = useProductosStore();
+
+  function colorsForProduct(product) {
+    const colorOption = product?.opciones
+      ?.find((option) => option.nombre?.toLocaleLowerCase('es') === 'color')
+    return colorOption?.valores?.map((value) => value.valor).filter(Boolean) ?? []
+  }
+
   /*  const productos = [
     {
       id: 'polo-esencial',
@@ -421,5 +427,6 @@ export const useAppStore = defineStore('app', ()=> {
     heroSlides,
     storeIdentity: { ...storeIdentity, mark: 'n.' },
     formatPrice,
+    colorsForProduct,
   }
 })

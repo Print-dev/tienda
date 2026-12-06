@@ -32,6 +32,7 @@ class ProductoResource extends JsonResource
                 'nombre' => $this->categoria->categoriaPadre->nombre,
                 'slug' => $this->categoria->categoriaPadre->slug,
             ]: null),
+            'opciones' => $this->whenLoaded('variantes', fn () => $this->buildOptions()),
             /* 'categoria' => $this->whenLoaded('categoria', fn () => $this->categoria ? [
                 'nombre' => $this->categoria->nombre,
                 'slug' => $this->categoria->slug,
@@ -50,5 +51,25 @@ class ProductoResource extends JsonResource
       price: 39,
       previousPrice: 49, */
         ];
+    }
+
+    private function buildOptions(): array
+    {
+        return $this->variantes
+            ->flatMap(fn ($variant) => $variant->opcionValores)
+            ->unique('id')
+            ->sortBy('posicion')
+            ->groupBy(fn ($value) => $value->opcion->nombre)
+            ->map(fn ($values, $nombre) => [
+                'nombre' => $nombre,
+                'tipo' => $values->first()->opcion->tipo_display,
+                'valores' => $values->map(fn ($value) => [
+                    'id' => $value->id,
+                    'valor' => $value->valor,
+                    'color_hex' => $value->color_hex,
+                ])->values(),
+            ])
+            ->values()
+            ->all();
     }
 }

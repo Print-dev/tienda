@@ -1,17 +1,20 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppHeader from '../components/common/AppHeader.vue'
 import CatalogFilters from '../components/catalog/CatalogFilters.vue'
 import ProductCard from '../components/products/ProductCard.vue'
 import { useShoppingBag } from '../composables/useShoppingBag'
-//import { categories, colorsForProduct, formatPrice, products } from '../stores/store.js'
-import { useAppStore, colorsForProduct, formatPrice } from '../stores/store.js'
+import { useAppStore, formatPrice } from '../stores/store.js'
 
 const route = useRoute()
 const router = useRouter()
-const categorias = useAppStore().categorias?.items
-const productos = useAppStore().productos?.items
+const appStore = useAppStore()
+const colorsForProduct = appStore.colorsForProduct
+const categorias = appStore.categorias.items
+const productosStore = appStore.productos // acceder a funciones y propiedades del store de productos
+const productos = productosStore.items
+onMounted(() => productosStore.fetchProducts())
 //console.log("param slug > ", route.params.slug);
 const { favorites, itemCount, toggleFavorite } = useShoppingBag()
 const initialCategory = () => categorias.some((category) => category.slug === route.params.slug) ? route.params.slug : '' // ejem: polos, ropa, zapatillas, etc
@@ -50,14 +53,23 @@ const categoryOptions = computed(() => categorias.map((category) => ({
 })))
 //ME QUEDE ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA , SOLO QUEDA REVISAR ESTE CODIGO APARTIR DE ABAJO
 // OPCION PARA FILTRAR POR MARCA
-const brandOptions = computed(() => [...new Set(productos.map((product) => product.marca?.nombre))].sort((a, b) => a.localeCompare(b, 'es')))
-// OPCION PARA FILTRAR POR TALLA
+const brandOptions = computed(() => [...new Set(productos.map((product) => product.marca?.nombre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')))
+// OPCION PARA FILTRAR POR TALLA (no color)
+function sizesForProduct(product) {
+  // ejemplo: product.opciones = [{ nombre: 'Talla', valores: [{ valor: 'S' }, { valor: 'M' }] }, { nombre: 'Color', valores: [{ valor: 'Rojo' }, { valor: 'Azul' }] }]
+  const sizeOption = product.opciones?.find((option) => option.nombre?.toLocaleLowerCase('es') === 'talla')
+  // si encuentra la opción de talla, devuelve un array con los valores de talla, filtrando los valores nulos o vacios. Si no encuentra la opción de talla, devuelve un array vacío.
+  return sizeOption?.valores?.map((value) => value.valor).filter(Boolean) ?? []
+  // RESULTADNO: ['S', 'M'] o [] si no tiene tallas
+}
+
+// AQUI SOLO FILTRAMOS LAS TALLAS OBTENIDAS DE LA FUNCION SIZEFORPRODUCT Y LA COMPARAMOS CON EL ORDEN DEFINIDO EN EL ARRAY ORDER, PARA QUE SI HAY TALLAS DISPONIBLES, SE MUESTREN EN EL ORDEN DEFINIDO, Y SI NO HAY TALLAS DISPONIBLES, NO SE MUESTREN.
 const sizeOptions = computed(() => {
   const order = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '28', '30', '32', '34', '36', '37', '38', '39', '40', '41', '42', 'Única']
-  const present = new Set(productos.flatMap((product) => product.sizes ?? []))
+  const present = new Set(productos.flatMap(sizesForProduct))
   return order.filter((size) => present.has(size))
 })
-const colorOptions = computed(() => [...new Set(products.flatMap((product) => colorsForProduct(product)))].sort((a, b) => a.localeCompare(b, 'es')))
+const colorOptions = computed(() => [...new Set(productos.flatMap(colorsForProduct))].sort((a, b) => a.localeCompare(b, 'es')))
 const category = computed(() => categories.find((item) => item.slug === route.params.slug) ?? null)
 const pageTitle = computed(() => category.value?.name ?? (route.params.slug === 'novedades' ? 'Novedades' : route.params.slug === 'ropa' ? 'Toda la ropa' : 'Todos los productos'))
 const pageIntro = computed(() => category.value?.description ?? 'Encuentra prendas para acompañar tus días, a tu propio ritmo.')
@@ -74,7 +86,7 @@ const filteredProducts = computed(() => {
     const maximum = selected.maxPrice === '' ? null : Number(selected.maxPrice)
     const matchesPrice = (minimum === null || product.price >= minimum) && (maximum === null || product.price <= maximum)
     const matchesBrand = !selected.brands.length || selected.brands.includes(product.brand)
-    const matchesSize = !selected.sizes.length || selected.sizes.some((size) => product.sizes?.includes(size))
+    const matchesSize = !selected.sizes.length || selected.sizes.some((size) => sizesForProduct(product).includes(size))
     const matchesColor = !selected.colors.length || selected.colors.some((color) => colorsForProduct(product).includes(color))
     return matchesSearch && matchesCategory && matchesSubcategory && matchesPrice && matchesBrand && matchesSize && matchesColor
   })

@@ -23,7 +23,12 @@ class ProductoController extends Controller
     {
         //Quiero comenzar a construir una consulta para obtener productos, pero todavía no quiero ejecutarla.
         // Producto::query();//inicia la consulta.
-        $filteredQuery = $filter->apply(Producto::query())->paginate($request->integer('per_page', 10))->withQueryString();;//aplica los filtros a la consulta de productos según los parámetros de la solicitud HTTP.
+        $query = Producto::query()->with([
+            'marca',
+            'categoria',
+            'variantes.opcionValores.opcion',
+        ]);
+        $filteredQuery = $filter->apply($query)->paginate($request->integer('per_page', 10))->withQueryString();;//aplica los filtros a la consulta de productos según los parámetros de la solicitud HTTP.
         return ProductoResource::collection($filteredQuery);//devuelve una colección de recursos de productos filtrados y paginados.
         //withQueryString() en Laravel sirve para conservar los parámetros de la URL cuando navegas entre las páginas de una paginación.
     }
