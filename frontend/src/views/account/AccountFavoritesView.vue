@@ -4,10 +4,11 @@ import { RouterLink } from 'vue-router'
 import AccountPageHeading from '../../components/account/AccountPageHeading.vue'
 import ProductCard from '../../components/products/ProductCard.vue'
 import { useShoppingBag } from '../../composables/useShoppingBag'
-import { products } from '../../stores/store.js'
+import { useAppStore } from '../../stores/store.js'
 
+const appStore = useAppStore()
 const { favorites, toggleFavorite } = useShoppingBag()
-const favoriteProducts = computed(() => products.filter((product) => favorites.value.includes(product.id)))
+const favoriteProducts = computed(() => appStore.productos.items.filter((product) => favorites.value.includes(product.id)))
 </script>
 
 <template>

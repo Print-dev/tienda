@@ -22,24 +22,26 @@ export const useProductosStore = defineStore('productos', () => {
 
 
     
-    async function fetchProducts(page = 1) {
-        
-        // Cancela la petición anterior si sigue en curso
+    async function fetchProducts(page = 1, filters = {}) {
         controller?.abort()
         const current = new AbortController()
         controller = current
         loading.value = true
         error.value = ''
+        if (page === 1) {
+            items.value = []
+            meta.value = { current_page: 1, last_page: 1, total: 0, from: null, to: null }
+        }
 
         try {
             const { data } = await api.get('/productos', {
-                params: { page },
-                signal: current.signal //escucha esta señal; si se cancela, corta la petición
+                params: { ...filters, page },
+                signal: current.signal
             })
 
             const nextItems = data.data ?? []
             items.value = page > 1
-                ? [...items.value, ...nextItems.filter((next) => !items.value.some((item) => (next.id != null && item.id === next.id) || (next.slug && item.slug === next.slug)))]
+                ? [...items.value, ...nextItems.filter((next) => !items.value.some((item) => item.id === next.id))]
                 : nextItems
             meta.value = data.meta ?? meta.value
         } catch (err) {
@@ -47,7 +49,9 @@ export const useProductosStore = defineStore('productos', () => {
             if (err.code === 'ERR_CANCELED') return
 
             console.error(err)
-            error.value = 'No se pudieron cargar los productos.'
+            error.value = err.response?.status === 422
+                ? 'Algunos filtros no son válidos. Revísalos e inténtalo de nuevo.'
+                : 'No se pudieron cargar los productos.'
         } finally {
             // Solo apagar loading si esta es la petición vigente
             if (controller === current) {

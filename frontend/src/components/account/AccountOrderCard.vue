@@ -1,8 +1,9 @@
 <script setup>
 import { RouterLink } from 'vue-router'
-import { formatPrice } from '../../stores/store'
+import { useAppStore } from '../../stores/store'
 import { dateForOrder, orderQuantity, orderStatus, paymentLabel } from '../../utils/accountOrders'
 
+const { formatPrice } = useAppStore()
 defineProps({ order: { type: Object, required: true }, compact: Boolean })
 </script>
 

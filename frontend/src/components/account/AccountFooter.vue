@@ -1,6 +1,8 @@
 <script setup>
 import { RouterLink } from 'vue-router'
-import { storeIdentity } from '../../stores/store'
+import { useAppStore } from '../../stores/store'
+
+const { storeIdentity } = useAppStore()
 </script>
 
 <template>

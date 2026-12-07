@@ -1,4 +1,4 @@
-import { products } from '../stores/store'
+import { products } from './storeData.js'
 
 export const demoLocations = {
   Lima: {

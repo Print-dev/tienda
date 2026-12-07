@@ -1,6 +1,7 @@
 <script setup>
-import { formatPrice } from '../../stores/store'
+import { useAppStore } from '../../stores/store'
 
+const { formatPrice } = useAppStore()
 defineProps({ methods: { type: Array, required: true }, modelValue: { type: String, default: '' }, error: { type: String, default: '' } })
 const emit = defineEmits(['update:modelValue'])
 </script>

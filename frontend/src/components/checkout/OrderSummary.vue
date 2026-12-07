@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from 'vue'
-import { formatPrice } from '../../stores/store'
+import { useAppStore } from '../../stores/store'
+
+const { formatPrice } = useAppStore()
 
 const props = defineProps({
   lines: { type: Array, default: () => [] },

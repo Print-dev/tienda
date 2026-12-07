@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { formatPrice } from '../../stores/store'
+import { useAppStore } from '../../stores/store'
 
+const { formatPrice } = useAppStore()
 const props = defineProps({ order: { type: Object, required: true } })
 const receiptLabel = computed(() => props.order.invoice_type === 'boleta' ? 'Boleta de venta' : 'Factura')
 const paymentLabel = computed(() => props.order.payment?.method === 'yape' ? 'Yape' : 'Tarjeta de crédito o débito')

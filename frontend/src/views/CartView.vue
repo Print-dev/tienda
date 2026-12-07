@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AppHeader from '../components/common/AppHeader.vue'
 import { useShoppingBag } from '../composables/useShoppingBag'
-import { formatPrice, storeIdentity, variantForSku } from '../stores/store.js'
+import { useAppStore } from '../stores/store.js'
 
 const router = useRouter()
+const { formatPrice, storeIdentity } = useAppStore()
 const { lines, favorites, itemCount, subtotal, updateQuantity, remove, productForLine } = useShoppingBag()
 const brandMark = computed(() => storeIdentity.mark || `${storeIdentity.name.charAt(0).toLocaleLowerCase('es')}.`)
 const discounts = computed(() => lines.value.reduce((sum, line) => {
@@ -22,11 +23,11 @@ function setQuantity(line, value) {
 }
 
 function sizeForLine(line) {
-  return line.size || variantForSku(productForLine(line), line.sku)?.size || 'Única'
+  return line.size || productForLine(line).size || 'Única'
 }
 
 function colorForLine(line) {
-  return line.color || variantForSku(productForLine(line), line.sku)?.color || productForLine(line).color
+  return line.color || productForLine(line).color || ''
 }
 </script>
 

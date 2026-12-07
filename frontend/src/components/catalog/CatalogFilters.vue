@@ -13,11 +13,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:filters', 'close', 'clear'])
 
-const subcategories = computed(() => {
-  const scoped = props.filters.category
-    ? props.categories.filter((category) => category.slug === props.filters.category)
-    : props.categories
-  return [...new Set(scoped.flatMap((category) => category.subcategories ?? []))]
+const childCategories = computed(() => {
+  const selectedCategory = props.categories.find((category) => category.slug === props.filters.category)
+  return selectedCategory?.children ?? []
 })
 
 function update(key, value) {
@@ -45,13 +43,13 @@ function setCategory(value) {
     <label class="catalog-field-label" for="filter-category">Categoría</label>
     <select id="filter-category" class="catalog-select" :value="filters.category" @change="setCategory($event.target.value)">
       <option value="">Todas las categorías</option>
-      <option v-for="category in categories" :key="category.slug" :value="category.slug">{{ category.name }}</option>
+      <option v-for="category in categories" :key="category.slug" :value="category.slug">{{ category.nombre }}</option>
     </select>
 
     <label class="catalog-field-label" for="filter-subcategory">Subcategoría</label>
-    <select id="filter-subcategory" class="catalog-select" :value="filters.subcategory" :disabled="!subcategories.length" @change="update('subcategory', $event.target.value)">
+    <select id="filter-subcategory" class="catalog-select" :value="filters.subcategory" :disabled="!childCategories.length" @change="update('subcategory', $event.target.value)">
       <option value="">Todas</option>
-      <option v-for="subcategory in subcategories" :key="subcategory" :value="subcategory">{{ subcategory }}</option>
+      <option v-for="child in childCategories" :key="child.slug" :value="child.slug">{{ child.nombre }}</option>
     </select>
 
     <section v-if="showPrice" class="catalog-filter-group" aria-labelledby="price-filter-title">
@@ -64,7 +62,7 @@ function setCategory(value) {
 
     <section class="catalog-filter-group" aria-labelledby="brand-filter-title">
       <h3 id="brand-filter-title">Marca</h3>
-      <label v-for="brand in brands" :key="brand" class="catalog-check"><input type="checkbox" :checked="filters.brands.includes(brand)" @change="toggle('brands', brand)"><span>{{ brand }}</span></label>
+      <label v-for="brand in brands" :key="brand.slug" class="catalog-check"><input type="checkbox" :checked="filters.brands.includes(brand.slug)" @change="toggle('brands', brand.slug)"><span>{{ brand.name }}</span></label>
     </section>
 
     <section class="catalog-filter-group" aria-labelledby="size-filter-title">

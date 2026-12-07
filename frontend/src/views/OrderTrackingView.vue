@@ -5,9 +5,10 @@ import AppHeader from '../components/common/AppHeader.vue'
 import { useShoppingBag } from '../composables/useShoppingBag'
 import { useDemoOrders } from '../composables/useDemoOrders'
 import { orderStatusStages } from '../data/checkoutDemo'
-import { formatPrice } from '../stores/store.js'
+import { useAppStore } from '../stores/store.js'
 
 const route = useRoute()
+const { formatPrice } = useAppStore()
 const { itemCount, favorites } = useShoppingBag()
 const { orderByNumber } = useDemoOrders()
 const order = computed(() => orderByNumber(String(route.params.orderNumber ?? '')))

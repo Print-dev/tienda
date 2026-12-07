@@ -1,49 +1,114 @@
-<?php 
+<?php
 
 namespace App\Filters;
 
-use Illuminate\Database\Eloquent\Builder; // 
+use App\Models\Categoria;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class ProductFilter
 {
-    // esta clase se encarga de aplicar filtros a la consulta de productos según los parámetros de la solicitud HTTP.
-     public function __construct(private Request $request)
+    public function __construct(private Request $request)
     {
     }
-
-    // aplicar filtros a la consulta
-    // $query es la consulta de Eloquent que se está filtrandol 
 
     public function apply(Builder $query): Builder
     {
-        //$r = $this->request; // se obtiene la solicitud HTTP actual (osea viene del constructor) y se asigna a la variable $r para su uso posterior en el método. Esto permite acceder a los parámetros de la solicitud, como los filtros de búsqueda, de manera más conveniente dentro del método apply.
-        $r = $this->request;
+        $request = $this->request;
 
-        //El método filled() comprueba si un parámetro existe y tiene un valor no vacío.
-        // aplica funcion anonima (closure)
-        // $q representa la misma consulta que estás construyendo con $query.
-        // use ($R) permite que la función anónima acceda a la variable $r del ámbito exterior, que contiene la solicitud HTTP.
-        // el $query de la function anónima es la misma consulta que estás construyendo con $query, y puedes modificarla dentro de la función para aplicar filtros según los parámetros de la solicitud.
-        // Laravel internamente le pasa el Builder actual como argumento a la función anónima.
-        $query->when($r->filled('q'), function ($query) use ($r) {
-            $query->where('nombre', 'like', '%' . $r->input('q') . '%');
-        });
+        if ($request->filled('q')) {
+            $term = trim((string) $request->input('q'));
+            $query->where(function (Builder $query) use ($term) {
+                $like = "%{$term}%";
+                $query->where('nombre', 'like', $like)
+                    ->orWhere('descripcion_corta', 'like', $like)
+                    ->orWhere('descripcion', 'like', $like)
+                    ->orWhereHas('marca', fn (Builder $brand) => $brand->where('nombre', 'like', $like))
+                    ->orWhereHas('categoria', fn (Builder $category) => $category->where('nombre', 'like', $like))
+                    ->orWhereHas('categoria.parent', fn (Builder $category) => $category->where('nombre', 'like', $like))
+                    ->orWhereHas('variantes', fn (Builder $variant) => $variant
+                        ->where('estado', 'activo')
+                        ->whereHas('opcionValores', fn (Builder $value) => $value->where('valor', 'like', $like)));
+            });
+        }
 
-        //return $this->sort($query);
-        return $query;
+        if ($request->filled('category')) {
+            $categoryIds = $this->activeCategoryAndDescendantIds((string) $request->input('category'));
+            $query->whereIn('categoria_id', $categoryIds);
+        }
+
+        if ($request->filled('subcategory')) {
+            $query->whereHas('categoria', fn (Builder $category) => $category->where('slug', $request->input('subcategory')));
+        }
+
+        $brands = $request->input('brand', []);
+        $brands = is_array($brands) ? $brands : [$brands];
+        $brands = array_values(array_filter($brands, fn ($brand) => is_string($brand) && $brand !== ''));
+        if ($brands) {
+            $query->whereHas('marca', fn (Builder $brand) => $brand->whereIn('slug', $brands));
+        }
+
+        $attributes = $request->input('attr', []);
+        if (! is_array($attributes)) {
+            $attributes = [];
+        }
+        $attributes = array_filter($attributes, fn ($values) => is_array($values) && $values !== []);
+
+        $minimum = $request->input('price_min');
+        $maximum = $request->input('price_max');
+        if ($minimum !== null || $maximum !== null || $attributes) {
+            $query->whereHas('variantes', function (Builder $variants) use ($minimum, $maximum, $attributes) {
+                $variants->where('estado', 'activo');
+
+                if ($minimum !== null) {
+                    $variants->where('precio_vigente', '>=', $minimum);
+                }
+                if ($maximum !== null) {
+                    $variants->where('precio_vigente', '<=', $maximum);
+                }
+
+                foreach ($attributes as $optionSlug => $values) {
+                    $variants->whereHas('opcionValores', fn (Builder $optionValues) => $optionValues
+                        ->whereIn('valor', $values)
+                        ->whereHas('opcion', fn (Builder $option) => $option->where('slug', $optionSlug)));
+                }
+            });
+        }
+
+        return match ($request->input('sort', 'relevance')) {
+            'price_asc' => $query->orderBy('precio_min')->orderBy('id'),
+            'price_desc' => $query->orderByDesc('precio_min')->orderBy('id'),
+            'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+            default => $query->orderByDesc('es_destacado')->orderByDesc('created_at')->orderByDesc('id'),
+        };
     }
 
-    /* private function sort(Builder $query): Builder
+    /** @return array<int, int> */
+    private function activeCategoryAndDescendantIds(string $slug): array
     {
-        return match ($this->request->input('sort', 'relevance')) {
-            'newest'     => $query->orderByDesc('created_at'),
-            'price_asc'  => $query->orderBy('price_min')->orderBy('id'),
-            'price_desc' => $query->orderByDesc('price_min')->orderBy('id'),
-            'rating'     => $query->orderByDesc('rating_avg')->orderByDesc('rating_count'),
-            'name'       => $query->orderBy('name'),
-            default      => $query->orderByDesc('is_featured')->orderByDesc('created_at'),
-        };
-    } */
+        $categories = Categoria::query()
+            ->active()
+            ->get(['id', 'parent_id', 'slug']);
 
+        $selected = $categories->firstWhere('slug', $slug);
+        if (! $selected) {
+            return [];
+        }
+
+        $ids = [(int) $selected->id];
+        $parentIds = $ids;
+
+        do {
+            $children = $categories
+                ->whereIn('parent_id', $parentIds)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $newChildren = array_values(array_diff($children, $ids));
+            $ids = [...$ids, ...$newChildren];
+            $parentIds = $newChildren;
+        } while ($parentIds !== []);
+
+        return $ids;
+    }
 }

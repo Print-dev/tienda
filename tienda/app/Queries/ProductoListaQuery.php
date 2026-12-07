@@ -15,15 +15,14 @@ class ProductoListaQuery
     public static function base(): Builder
     //indica que devuelve una consulta pendiente. Por eso, quien lo llama puede seguir añadiendo condiciones
     {
-        $active = fn ($q) => $q->where('estado', 'activo');
-    
         return Producto::query()
             ->activo()
             ->with([
                 'marca:id,nombre,slug',
-                'categoria:id,nombre,slug',
-                'defaultVariant',
-                'productoImagenes',
+                'categoria:id,parent_id,nombre,slug',
+                'categoria.parent:id,nombre,slug',
+                'defaultVariant' => fn ($q) => $q->where('estado', 'activo'),
+                'productoImagenes' => fn ($q) => $q->orderByDesc('is_primary')->orderBy('orden'),
                 'variantes' => fn ($q) => $q->where('estado', 'activo')
                     ->orderByDesc('is_default')
                     ->orderBy('id')
@@ -35,9 +34,6 @@ class ProductoListaQuery
                     ]),
                 //'images' => fn ($q) => $q->where('is_primary', true),
             ])
-            ->withCount(['variantes as variantes_count' => $active])
-            ->withMin(['variantes as precio_min' => $active], 'precio_vigente')
-            ->withMax(['variantes as precio_max' => $active], 'precio_vigente')
-            ->withSum(['variantes as stock_total' => $active], 'stock');
+            ->withMin(['variantes as precio_min' => fn ($q) => $q->where('estado', 'activo')], 'precio_vigente');
     }
 }

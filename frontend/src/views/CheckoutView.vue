@@ -13,12 +13,13 @@ import CheckoutConfirmation from '../components/checkout/CheckoutConfirmation.vu
 import { useShoppingBag } from '../composables/useShoppingBag'
 import { useDemoOrders } from '../composables/useDemoOrders'
 import { demoLocations, demoPaymentMethods, demoShippingMethods } from '../data/checkoutDemo'
-import { formatPrice, storeIdentity } from '../stores/store.js'
+import { useAppStore } from '../stores/store.js'
 import { validateDemoCoupon, recordDemoCouponUsage } from '../services/demoCoupons'
 import { validateCheckout } from '../utils/checkoutValidation'
 
 const route = useRoute()
 const router = useRouter()
+const { formatPrice, storeIdentity } = useAppStore()
 const { lines, itemCount, subtotal, favorites, clear } = useShoppingBag()
 const { createDemoOrder, orderByNumber } = useDemoOrders()
 

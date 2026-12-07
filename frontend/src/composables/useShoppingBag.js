@@ -1,8 +1,6 @@
 import { computed, ref } from 'vue'
 import { useAppStore } from '../stores/store'
 
-const appStore = useAppStore()
-
 const readSaved = (key, fallback) => {
   if (typeof localStorage === 'undefined') return fallback
   try {
@@ -29,6 +27,7 @@ function persist(key, value) {
 }
 
 export function useShoppingBag() {
+  const appStore = useAppStore()
   const itemCount = computed(() => lines.value.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0))
   const subtotal = computed(() =>
     lines.value.reduce((sum, line) => sum + line.price * line.quantity, 0),
@@ -73,7 +72,7 @@ export function useShoppingBag() {
   }
 
   function productForLine(line) {
-    return products.find((product) => product.id === line.id) ?? line
+    return appStore.productos.items.find((product) => product.id === line.id) ?? line
   }
 
   return { lines, favorites, itemCount, subtotal, add, updateQuantity, remove, clear, toggleFavorite, productForLine }

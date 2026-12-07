@@ -13,7 +13,6 @@ Route::prefix('v1')->group(function () {
     // PRODUCTOS
     Route::get('productos', [ProductoController::class, 'index']);
     Route::get('productos/recomendados', [ProductoController::class, 'recomendados']);
-    Route::get('productos/{producto}', [ProductoController::class, 'show']);
     Route::get('productos/{slug}', [ProductoController::class, 'show']);
     Route::get('productos/{slug}/related', [ProductoController::class, 'related']);
     Route::get('categorias/', [CategoriaController::class, 'index']);

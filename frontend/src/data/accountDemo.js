@@ -1,5 +1,5 @@
 import { demoLocations } from './checkoutDemo'
-import { products } from '../stores/store'
+import { products } from './storeData.js'
 import { demoTrackingOrder } from './checkoutDemo'
 
 export const demoLogin = {

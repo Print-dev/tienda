@@ -4,11 +4,13 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AccountPageHeading from '../../components/account/AccountPageHeading.vue'
 import { useShoppingBag } from '../../composables/useShoppingBag'
 import { useDemoOrders } from '../../composables/useDemoOrders'
-import { formatPrice, products } from '../../stores/store.js'
+import { useAppStore } from '../../stores/store.js'
 import { dateForOrder, orderStatus, paymentLabel } from '../../utils/accountOrders'
 
 const route = useRoute()
 const router = useRouter()
+const appStore = useAppStore()
+const { formatPrice } = appStore
 const { orderByNumber } = useDemoOrders()
 const { add } = useShoppingBag()
 const order = computed(() => orderByNumber(String(route.params.orderNumber ?? '')))
@@ -24,7 +26,7 @@ const paymentState = computed(() => {
 
 function reorder() {
   const restored = (order.value?.items ?? []).reduce((count, item) => {
-    const product = products.find((entry) => entry.id === item.product_id)
+    const product = appStore.productos.items.find((entry) => entry.id === item.product_id)
     if (!product) return count
     add({ ...product, color: item.color || product.color, size: item.size }, item.quantity, item.sku || product.sku)
     return count + item.quantity
