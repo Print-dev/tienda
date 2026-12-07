@@ -190,6 +190,96 @@ it('combines filters against the same active variant and includes category desce
         ->assertJsonPath('meta.total', 0);
 });
 
+it('returns related products from the full category family', function () {
+    $now = now();
+    $this->categoryIds['polos-ninos'] = DB::table('categorias')->insertGetId([
+        'parent_id' => $this->categoryIds['polos'],
+        'nombre' => 'Polos de niño',
+        'slug' => 'polos-ninos',
+        'estado' => 'activo',
+        'posicion' => '1',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    DB::table('categorias')->insert([
+        'nombre' => 'Accesorios',
+        'slug' => 'accesorios',
+        'estado' => 'activo',
+        'posicion' => '1',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+
+    ($this->makeProduct)('Prenda base', 'prenda-base', 'noma', 'ropa', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+    ($this->makeProduct)('Polo diario', 'polo-diario', 'noma', 'polos', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+    ($this->makeProduct)('Pantalón recto', 'pantalon-recto', 'noma', 'pantalones', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+    ($this->makeProduct)('Polo infantil', 'polo-infantil', 'noma', 'polos-ninos', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+
+    $this->getJson('/api/v1/productos/prenda-base/related')
+        ->assertOk()
+        ->assertJsonCount(3, 'data')
+        ->assertJsonFragment(['slug' => 'polo-diario'])
+        ->assertJsonFragment(['slug' => 'pantalon-recto'])
+        ->assertJsonFragment(['slug' => 'polo-infantil']);
+
+    $this->getJson('/api/v1/productos/polo-diario/related')
+        ->assertOk()
+        ->assertJsonCount(3, 'data')
+        ->assertJsonFragment(['slug' => 'prenda-base'])
+        ->assertJsonFragment(['slug' => 'pantalon-recto'])
+        ->assertJsonFragment(['slug' => 'polo-infantil']);
+});
+
+it('includes clothing subcategories in product recommendations', function () {
+    $now = now();
+    $this->categoryIds['polos-ninos'] = DB::table('categorias')->insertGetId([
+        'parent_id' => $this->categoryIds['polos'],
+        'nombre' => 'Polos de niño',
+        'slug' => 'polos-ninos',
+        'estado' => 'activo',
+        'posicion' => '1',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $this->categoryIds['accesorios'] = DB::table('categorias')->insertGetId([
+        'nombre' => 'Accesorios',
+        'slug' => 'accesorios',
+        'estado' => 'activo',
+        'posicion' => '1',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+
+    ($this->makeProduct)('Prenda base', 'prenda-base', 'noma', 'ropa', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+    ($this->makeProduct)('Polo diario', 'polo-diario', 'noma', 'polos', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+    ($this->makeProduct)('Polo infantil', 'polo-infantil', 'noma', 'polos-ninos', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+    ($this->makeProduct)('Bolso diario', 'bolso-diario', 'noma', 'accesorios', [
+        ['color' => 'Negro', 'size' => 'M', 'price' => 50],
+    ]);
+
+    $this->getJson('/api/v1/productos/recomendados')
+        ->assertOk()
+        ->assertJsonCount(3, 'data')
+        ->assertJsonFragment(['slug' => 'prenda-base'])
+        ->assertJsonFragment(['slug' => 'polo-diario'])
+        ->assertJsonFragment(['slug' => 'polo-infantil'])
+        ->assertJsonMissing(['slug' => 'bolso-diario']);
+});
+
 it('rejects invalid ranges and sort values', function () {
     $this->getJson('/api/v1/productos?price_min=100&price_max=50')->assertUnprocessable();
     $this->getJson('/api/v1/productos?sort=unknown')->assertUnprocessable();

@@ -37,6 +37,26 @@ class RopaSubcategoriasSeeder extends Seeder
                 'nombre' => 'Casacas',
                 'slug' => 'casacas',
             ],
+            [
+                'nombre' => 'Blusas',
+                'slug' => 'blusas',
+            ],
+            [
+                'nombre' => 'Camisas',
+                'slug' => 'camisas',
+            ],
+            [
+                'nombre' => 'Shorts',
+                'slug' => 'shorts',
+            ],
+            [
+                'nombre' => 'Faldas',
+                'slug' => 'faldas',
+            ],
+            [
+                'nombre' => 'Vestidos',
+                'slug' => 'vestidos',
+            ],
         ];
 
         foreach ($subcategorias as $subcategoria) {
