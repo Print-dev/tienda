@@ -2,16 +2,16 @@
 import { computed, ref } from 'vue'
 import AccountPageHeading from '../../components/account/AccountPageHeading.vue'
 import AccountOrderCard from '../../components/account/AccountOrderCard.vue'
-import { useDemoAccount } from '../../composables/useDemoAccount'
+import { useAuthStore } from '../../stores/auth'
 import { useDemoOrders } from '../../composables/useDemoOrders'
 import { orderFilters, orderMatchesFilter } from '../../utils/accountOrders'
 
-const { currentUser } = useDemoAccount()
+const authStore = useAuthStore()
 const { ordersForCustomer } = useDemoOrders()
 const activeFilter = ref('all')
 const search = ref('')
 const sortOrder = ref('newest')
-const customerOrders = computed(() => ordersForCustomer(currentUser.value.email))
+const customerOrders = computed(() => ordersForCustomer(authStore.user?.email ?? ''))
 const shownOrders = computed(() => {
   const query = search.value.trim().toLocaleLowerCase('es')
   return customerOrders.value

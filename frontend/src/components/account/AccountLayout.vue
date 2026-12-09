@@ -1,16 +1,23 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppHeader from '../common/AppHeader.vue'
 import AccountFooter from './AccountFooter.vue'
 import { useShoppingBag } from '../../composables/useShoppingBag'
-import { useDemoAccount } from '../../composables/useDemoAccount'
+import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
 const router = useRouter()
 const { itemCount, favorites } = useShoppingBag()
-const { currentUser, logout } = useDemoAccount()
-const initials = computed(() => `${currentUser.value?.firstName?.[0] ?? ''}${currentUser.value?.lastName?.[0] ?? ''}`.toLocaleUpperCase('es'))
+const authStore = useAuthStore()
+const logoutError = ref('')
+const initials = computed(() => String(authStore.user?.name ?? '')
+  .trim()
+  .split(/\s+/)
+  .slice(0, 2)
+  .map((part) => part[0] ?? '')
+  .join('')
+  .toLocaleUpperCase('es'))
 const navItems = [
   { label: 'Resumen', route: 'account-home', icon: 'grid' },
   { label: 'Mi perfil', route: 'account-profile', icon: 'user' },
@@ -29,9 +36,14 @@ function onFavoriteRequest() {
   router.push({ name: 'account-favorites' })
 }
 
-function signOut() {
-  logout()
-  router.replace({ name: 'home' })
+async function signOut() {
+  logoutError.value = ''
+  try {
+    await authStore.logout()
+    await router.replace({ name: 'home' })
+  } catch {
+    logoutError.value = 'No se pudo cerrar la sesión. Inténtalo de nuevo.'
+  }
 }
 </script>
 
@@ -43,7 +55,7 @@ function signOut() {
         <aside class="account-sidebar" aria-label="Navegación de Mi cuenta">
           <div class="account-user-card">
             <span class="account-avatar" aria-hidden="true">{{ initials }}</span>
-            <span class="account-user-copy"><strong>{{ currentUser.firstName }} {{ currentUser.lastName }}</strong><small>{{ currentUser.email }}</small></span>
+            <span class="account-user-copy"><strong>{{ authStore.user?.name }}</strong><small>{{ authStore.user?.email }}</small></span>
           </div>
           <nav class="account-nav">
             <RouterLink v-for="item in navItems" :key="item.route" :to="{ name: item.route }" :class="{ 'is-active': isActive(item) }" :aria-current="isActive(item) ? 'page' : undefined">
@@ -56,7 +68,7 @@ function signOut() {
             </RouterLink>
           </nav>
           <button class="account-signout" type="button" @click="signOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17 15 12 10 7M15 12H4"/><path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/></svg>Cerrar sesión</button>
-          <p class="account-demo-caption">Sesión local de demostración</p>
+          <p v-if="logoutError" class="field-error" role="alert">{{ logoutError }}</p>
         </aside>
         <section class="account-content" aria-live="polite"><RouterView /></section>
       </div>

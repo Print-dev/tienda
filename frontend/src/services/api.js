@@ -1,45 +1,41 @@
-import axios from "axios";
+import axios from 'axios'
 
-const backendUrl = import.meta.env.VITE_BACKEND_URL
+const backendUrl = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/$/, '')
+const apiBaseUrl = import.meta.env.DEV
+    ? '/api/v1'
+    : `${(import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')}/v1`
 
 const api = axios.create({
-    baseURL: `${backendUrl}/api/v1`,
-    withCredentials: true,   // envía y recibe cookies entre orígenes
-    // AXIOS NO COPIA LA COOKIE POR 
-    withXSRFToken: true,     // copia la cookie XSRF-TOKEN (del navegador) al header X-XSRF-TOKEN
+    baseURL: apiBaseUrl,
+    withCredentials: true,
+    withXSRFToken: true,
     headers: {
-        "Accept": 'application/json',
-         'X-Requested-With': 'XMLHttpRequest'
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+    },
+})
+
+export function fetchCsrfCookie() {
+    const csrfUrl = import.meta.env.DEV ? '/sanctum/csrf-cookie' : `${backendUrl}/sanctum/csrf-cookie`
+    return axios.get(csrfUrl, {
+        withCredentials: true,
+        headers: { Accept: 'application/json' },
+    })
+}
+
+api.interceptors.response.use((response) => response, async (error) => {
+    const request = error.config
+    if (error.response?.status !== 419 || !request || request._csrfRetried) {
+        return Promise.reject(error)
+    }
+
+    request._csrfRetried = true
+    try {
+        await fetchCsrfCookie()
+        return api.request(request)
+    } catch {
+        return Promise.reject(error)
     }
 })
 
-// La cookie CSRF se pide fuera de /api
-// el navegador recibe una cookie en esa respuesta.
-export function fetchCsrfCookie() {
-    return api.get('/sanctum/csrf-cookie', { baseURL: backendUrl })
-}
-
-// agregamos interceptores de peticion
-api.interceptors.request.use(
-    config => {
-        console.log('Enviando petición:', config.url)        
-        return config
-    }
-)
-
-api.interceptors.response.use(
-    (response) => response,
-    (error) => {
-        /* const url = error.config?.url
-        const isAuthRequest = url === '/login' || url === '/me'
-
-        // Sesión expirada en medio del uso
-        if (error.response?.status === 401 && !isAuthRequest) {
-            window.location.assign('/login')
-        } */
-
-        return Promise.reject(error)
-    }
-)
-
-export default api;
+export default api

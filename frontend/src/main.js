@@ -6,9 +6,7 @@ import { router } from './router'
 
 
 
-//createApp(App).use(createPinia()).use(router).mount('#app')
-
 const app = createApp(App);
-app.use(createPinia()); // prepara Pinia para cuando necesitemos manejar el carrito y otros estados compartidos.
+app.use(createPinia());
 app.use(router);
 app.mount("#app");

@@ -4,17 +4,17 @@ import { RouterLink, useRouter } from 'vue-router'
 import AppHeader from '../common/AppHeader.vue'
 import AccountFooter from './AccountFooter.vue'
 import { useAppStore } from '../../stores/store.js'
+import { useAuthStore } from '../../stores/auth'
 import { useShoppingBag } from '../../composables/useShoppingBag'
-import { useDemoAccount } from '../../composables/useDemoAccount'
 
 const router = useRouter()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 const { itemCount, favorites } = useShoppingBag()
-const { isAuthenticated } = useDemoAccount()
 const featureProduct = computed(() => appStore.productos.items[0] ?? appStore.heroSlides[0] ?? {})
 
 function onFavoriteRequest() {
-  if (isAuthenticated.value) router.push({ name: 'account-favorites' })
+  if (authStore.isAuthenticated) router.push({ name: 'account-favorites' })
 }
 </script>
 

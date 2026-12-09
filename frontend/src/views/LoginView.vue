@@ -2,26 +2,18 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AccountAccessLayout from '../components/account/AccountAccessLayout.vue'
-import { useDemoAccount } from '../composables/useDemoAccount'
-import { demoLogin } from '../data/accountDemo'
+import { useAuthStore } from '../stores/auth'
 import { validateEmail } from '../utils/accountValidation'
 
 const route = useRoute()
 const router = useRouter()
-const { authenticate } = useDemoAccount()
+const authStore = useAuthStore()
 const form = ref({ email: '', password: '', remember: false })
 const errors = ref({})
 const message = ref('')
 const passwordVisible = ref(false)
 const loading = ref(false)
 const emailError = computed(() => errors.value.email || '')
-
-function fillDemoAccount() {
-  form.value.email = demoLogin.email
-  form.value.password = demoLogin.password
-  errors.value = {}
-  message.value = ''
-}
 
 async function submit() {
   errors.value = {}
@@ -31,17 +23,38 @@ async function submit() {
   if (!form.value.password) errors.value.password = 'Ingresa tu contraseña.'
   if (Object.keys(errors.value).length) return
   loading.value = true
-  await new Promise((resolve) => window.setTimeout(resolve, 380))
-  const result = authenticate(form.value.email, form.value.password, form.value.remember)
-  loading.value = false
-  if (!result.ok) {
-    message.value = result.reason
-    return
+
+  try {
+    await authStore.login(form.value)
+    const redirect = safeInternalRedirect(route.query.redirect)
+    await router.replace(redirect ?? { name: 'account-home' })
+  } catch (error) {
+    const status = error.response?.status
+    if (status === 422) {
+      message.value = error.response.data?.message || 'El correo o la contraseña no son correctos.'
+    } else if (status === 429) {
+      message.value = 'Has intentado iniciar sesión varias veces. Espera un minuto e inténtalo de nuevo.'
+    } else {
+      message.value = 'No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.'
+    }
+  } finally {
+    loading.value = false
   }
-  const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') && !route.query.redirect.startsWith('//')
-    ? route.query.redirect
-    : { name: 'account-home' }
-  await router.replace(redirect)
+}
+
+function safeInternalRedirect(value) {
+  if (typeof value !== 'string') return null
+
+  try {
+    const target = new URL(value, window.location.origin)
+    if (target.origin !== window.location.origin) return null
+
+    const path = `${target.pathname}${target.search}${target.hash}`
+    const resolved = router.resolve(path)
+    return resolved.matched.length && !resolved.meta.guestOnly ? path : null
+  } catch {
+    return null
+  }
 }
 </script>
 
@@ -60,8 +73,6 @@ async function submit() {
         <button class="button button-dark account-submit" type="submit" :disabled="loading"><span>{{ loading ? 'Verificando…' : 'Iniciar sesión' }}</span><span v-if="loading" class="account-button-spinner" aria-hidden="true"></span></button>
       </form>
       <p class="account-auth-switch">¿Aún no tienes una cuenta? <RouterLink :to="{ name: 'register' }">Crear una cuenta</RouterLink></p>
-      <div class="account-demo-credentials"><span class="eyebrow">ACCESO DE DEMOSTRACIÓN</span><div><span>{{ demoLogin.email }}</span><span>{{ demoLogin.password }}</span></div><button type="button" @click="fillDemoAccount">Usar cuenta de demostración</button></div>
-      <p class="account-demo-note">Esta sesión es local para probar la interfaz. No uses una contraseña real.</p>
     </div>
   </AccountAccessLayout>
 </template>

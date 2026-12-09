@@ -3,15 +3,25 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import AccountPageHeading from '../../components/account/AccountPageHeading.vue'
 import AccountOrderCard from '../../components/account/AccountOrderCard.vue'
+import { useAuthStore } from '../../stores/auth'
 import { useDemoAccount } from '../../composables/useDemoAccount'
 import { useDemoOrders } from '../../composables/useDemoOrders'
 import { useShoppingBag } from '../../composables/useShoppingBag'
 import { orderStatus } from '../../utils/accountOrders'
 
-const { currentUser, addresses } = useDemoAccount()
+const authStore = useAuthStore()
+const { addresses } = useDemoAccount()
 const { ordersForCustomer } = useDemoOrders()
 const { favorites } = useShoppingBag()
-const orders = computed(() => ordersForCustomer(currentUser.value.email))
+const orders = computed(() => ordersForCustomer(authStore.user?.email ?? ''))
+const displayName = computed(() => authStore.user?.name?.split(/\s+/)[0] ?? '')
+const initials = computed(() => String(authStore.user?.name ?? '')
+  .trim()
+  .split(/\s+/)
+  .slice(0, 2)
+  .map((part) => part[0] ?? '')
+  .join('')
+  .toLocaleUpperCase('es'))
 const pendingCount = computed(() => orders.value.filter((order) => ['pending', 'preparing'].includes(orderStatus(order).tone)).length)
 const shippedCount = computed(() => orders.value.filter((order) => orderStatus(order).tone === 'shipped').length)
 const recentOrders = computed(() => orders.value.slice(0, 3))
@@ -26,7 +36,7 @@ const shortcuts = [
 <template>
   <div class="account-dashboard">
     <AccountPageHeading eyebrow="RESUMEN DE TU ESPACIO" title="Mi cuenta" description="Revisa tus compras y mantén a mano lo que necesitas." />
-    <section class="account-welcome-card"><div><span class="eyebrow">HOLA, {{ currentUser.firstName.toLocaleUpperCase('es') }}</span><h2>Qué bueno verte por aquí.</h2><p>Desde este espacio puedes seguir tus pedidos, actualizar tus datos y volver a tus prendas favoritas.</p></div><span class="account-welcome-initials" aria-hidden="true">{{ currentUser.firstName[0] }}{{ currentUser.lastName[0] }}</span></section>
+    <section class="account-welcome-card"><div><span class="eyebrow">HOLA, {{ displayName.toLocaleUpperCase('es') }}</span><h2>Qué bueno verte por aquí.</h2><p>Desde este espacio puedes seguir tus pedidos, actualizar tus datos y volver a tus prendas favoritas.</p></div><span class="account-welcome-initials" aria-hidden="true">{{ initials }}</span></section>
 
     <section class="account-stat-grid" aria-label="Resumen de actividad">
       <article class="account-stat-card"><span class="account-stat-icon">▤</span><span class="account-stat-label">Pedidos totales</span><strong>{{ orders.length }}</strong><small>Compras registradas</small></article>

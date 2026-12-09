@@ -16,7 +16,7 @@ import AccountAddressEditView from '../views/account/AccountAddressEditView.vue'
 import AccountFavoritesView from '../views/account/AccountFavoritesView.vue'
 import AccountOrdersView from '../views/account/AccountOrdersView.vue'
 import AccountOrderDetailView from '../views/account/AccountOrderDetailView.vue'
-import { useDemoAccount } from '../composables/useDemoAccount'
+import { useAuthStore } from '../stores/auth'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -55,12 +55,14 @@ export const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
-  const { isAuthenticated } = useDemoAccount()
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore()
+  await authStore.initialize()
+
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
-  if (requiresAuth && !isAuthenticated.value) {
+  if (requiresAuth && !authStore.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
-  if (to.meta.guestOnly && isAuthenticated.value) return { name: 'account-home' }
+  if (to.meta.guestOnly && authStore.isAuthenticated) return { name: 'account-home' }
   return true
 })
