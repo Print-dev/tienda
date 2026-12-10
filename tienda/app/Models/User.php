@@ -6,6 +6,8 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -81,6 +83,17 @@ class User extends Authenticatable
     public function carrito(): HasOne
     {
         return $this->hasOne(Carrito::class, 'usuario_id');
+    }
+
+    public function direcciones(): HasMany
+    {
+        return $this->hasMany(Direccion::class);
+    }
+
+    public function productosFavoritos(): BelongsToMany
+    {
+        return $this->belongsToMany(Producto::class, 'lista_deseos', 'usuario_id', 'producto_id')
+            ->withPivot('created_at');
     }
     
     

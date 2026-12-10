@@ -40,6 +40,12 @@ class Producto extends Model
         return $this->belongsTo(Marca::class);
     }
 
+    public function usuariosFavoritos(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'lista_deseos', 'producto_id', 'usuario_id')
+            ->withPivot('created_at');
+    }
+
     /* public function productoAtributoValores(): HasMany
     {
         return $this->hasMany(ProductoAtributoValor::class);

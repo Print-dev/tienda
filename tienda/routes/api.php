@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CarritoController;
+use App\Http\Controllers\Api\DireccionController;
+use App\Http\Controllers\Api\FavoritoController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProductoController;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +41,19 @@ Route::prefix('v1')->group(function () {
         Route::delete('/items/{id}', [CarritoController::class, 'destroy']);
         Route::delete('/', [CarritoController::class, 'clear']);
         Route::post('/sincronizar', [CarritoController::class, 'synchronize']);
+    });
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('direcciones', [DireccionController::class, 'index']);
+        Route::post('direcciones', [DireccionController::class, 'store']);
+        Route::put('direcciones/{id}', [DireccionController::class, 'update']);
+        Route::delete('direcciones/{id}', [DireccionController::class, 'destroy']);
+        Route::patch('direcciones/{id}/predeterminada', [DireccionController::class, 'makeDefault']);
+
+        Route::get('favoritos', [FavoritoController::class, 'index']);
+        Route::post('favoritos', [FavoritoController::class, 'store']);
+        Route::post('favoritos/sincronizar', [FavoritoController::class, 'synchronize']);
+        Route::delete('favoritos/{productoId}', [FavoritoController::class, 'destroy']);
     });
     
 });
