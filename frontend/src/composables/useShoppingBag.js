@@ -6,6 +6,7 @@ const CART_KEY = 'noma-cart'
 const LEGACY_CART_KEY = 'noma-demo-cart'
 const SYNC_KEY = 'noma-cart-sync'
 const FAVORITES_KEY = 'noma-demo-favorites'
+const MAX_GUEST_FAVORITES = 100
 
 function readSaved(key, fallback) {
   if (typeof localStorage === 'undefined') return fallback
@@ -24,6 +25,16 @@ function persist(key, value) {
   }
 }
 
+function normalizeFavoriteIds(ids) {
+  if (!Array.isArray(ids)) return []
+  return [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))]
+    .slice(0, MAX_GUEST_FAVORITES)
+}
+
+function savedGuestFavorites() {
+  return normalizeFavoriteIds(readSaved(FAVORITES_KEY, []))
+}
+
 function savedGuestItems() {
   const saved = readSaved(CART_KEY, [])
   if (Array.isArray(saved)) {
@@ -36,7 +47,11 @@ function savedGuestItems() {
 
 const guestItems = ref(savedGuestItems())
 const lines = ref([])
-const favorites = ref(readSaved(FAVORITES_KEY, []))
+const favorites = ref(savedGuestFavorites())
+const favoriteProducts = ref([])
+const favoriteLoading = ref(false)
+const favoritePending = ref([])
+const favoriteError = ref('')
 const summary = ref({ cantidad_items: 0, subtotal: 0, descuento: 0, subtotal_anterior: 0, total: 0 })
 const loading = ref(false)
 const syncing = ref(false)
@@ -47,6 +62,9 @@ const itemCount = computed(() => Number(summary.value.cantidad_items) || 0)
 const subtotal = computed(() => Number(summary.value.subtotal) || 0)
 let initializedMode = null
 let initializationRequest = null
+let initializedFavoritesMode = null
+let favoriteInitializationRequest = null
+let favoriteGeneration = 0
 
 function mapLine(line) {
   const options = line.variante?.opciones ?? []
@@ -99,6 +117,78 @@ function clearGuestStorage() {
   } catch {
     // El estado reactivo sigue actualizado.
   }
+}
+
+function clearGuestFavoritesStorage() {
+  try {
+    localStorage.removeItem(FAVORITES_KEY)
+  } catch {
+    // Los favoritos autenticados no deben persistirse como respaldo.
+  }
+}
+
+function replaceFavorites(data) {
+  favorites.value = normalizeFavoriteIds(data?.ids)
+  favoriteProducts.value = (data?.productos ?? [])
+    .filter((item) => item?.producto?.id != null)
+    .map((item) => ({ ...item.producto, disponible: Boolean(item.disponible) }))
+}
+
+function restoreGuestFavorites() {
+  favoriteGeneration += 1
+  initializedFavoritesMode = 'guest'
+  favoriteInitializationRequest = null
+  favoriteLoading.value = false
+  favorites.value = savedGuestFavorites()
+  favoriteProducts.value = []
+  favoritePending.value = []
+  favoriteError.value = ''
+}
+
+async function initializeFavorites(isAuthenticated = useAuthStore().isAuthenticated, force = false) {
+  const mode = isAuthenticated ? 'account' : 'guest'
+  if (mode === 'guest') {
+    if (initializedFavoritesMode !== 'guest') restoreGuestFavorites()
+    return
+  }
+  if (!force && initializedFavoritesMode === 'account') return
+  if (favoriteInitializationRequest) return favoriteInitializationRequest
+
+  const generation = favoriteGeneration
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteInitializationRequest = (async () => {
+    try {
+      const guestIds = savedGuestFavorites()
+      const response = guestIds.length
+        ? await api.post('/favoritos/sincronizar', { ids: guestIds })
+        : await api.get('/favoritos')
+      if (generation !== favoriteGeneration) return
+      replaceFavorites(response.data.data)
+      if (guestIds.length) clearGuestFavoritesStorage()
+      initializedFavoritesMode = 'account'
+    } catch (err) {
+      if (generation !== favoriteGeneration) return
+      if (err.response?.status === 401) {
+        const authStore = useAuthStore()
+        authStore.user = null
+        authStore.initialized = true
+        restoreGuestFavorites()
+      }
+      favoriteError.value = 'No se pudieron cargar tus favoritos. Inténtalo de nuevo.'
+      throw err
+    } finally {
+      if (generation === favoriteGeneration) {
+        favoriteLoading.value = false
+        favoriteInitializationRequest = null
+      }
+    }
+  })()
+  return favoriteInitializationRequest
+}
+
+function isFavoritePending(id) {
+  return favoritePending.value.includes(Number(id))
 }
 
 async function loadGuestCart() {
@@ -323,11 +413,61 @@ function clearAuthenticatedCart() {
   initializedMode = null
 }
 
-function toggleFavorite(id) {
-  favorites.value = favorites.value.includes(id)
-    ? favorites.value.filter((item) => item !== id)
-    : [...favorites.value, id]
-  persist(FAVORITES_KEY, favorites.value)
+async function toggleFavorite(id) {
+  const productId = Number(id)
+  if (!Number.isInteger(productId) || productId < 1 || isFavoritePending(productId)) return
+
+  const authStore = useAuthStore()
+  const wasFavorite = favorites.value.includes(productId)
+  if (!wasFavorite && !authStore.isAuthenticated && favorites.value.length >= MAX_GUEST_FAVORITES) {
+    favoriteError.value = 'Puedes guardar hasta 100 favoritos como invitado.'
+    throw new Error(favoriteError.value)
+  }
+
+  const previousIds = [...favorites.value]
+  const previousProducts = [...favoriteProducts.value]
+  favorites.value = wasFavorite
+    ? favorites.value.filter((item) => item !== productId)
+    : [...favorites.value, productId]
+  favoriteProducts.value = wasFavorite
+    ? favoriteProducts.value.filter((product) => Number(product.id) !== productId)
+    : favoriteProducts.value
+  favoriteError.value = ''
+
+  if (!authStore.isAuthenticated) {
+    persist(FAVORITES_KEY, favorites.value)
+    return
+  }
+
+  favoritePending.value = [...favoritePending.value, productId]
+  const generation = favoriteGeneration
+  try {
+    const response = wasFavorite
+      ? await api.delete(`/favoritos/${productId}`)
+      : await api.post('/favoritos', { producto_id: productId })
+    if (generation === favoriteGeneration) replaceFavorites(response.data.data)
+  } catch (err) {
+    if (generation === favoriteGeneration) {
+      if (err.response?.status === 401) {
+        authStore.user = null
+        authStore.initialized = true
+        restoreGuestFavorites()
+      } else {
+        favorites.value = previousIds
+        favoriteProducts.value = previousProducts
+      }
+      favoriteError.value = 'No se pudo actualizar tu lista de favoritos. Inténtalo de nuevo.'
+    }
+    throw err
+  } finally {
+    if (generation === favoriteGeneration) {
+      favoritePending.value = favoritePending.value.filter((item) => item !== productId)
+    }
+  }
+}
+
+function clearAuthenticatedFavorites() {
+  restoreGuestFavorites()
 }
 
 function productForLine(line) {
@@ -338,6 +478,10 @@ export function useShoppingBag() {
   return {
     lines,
     favorites,
+    favoriteProducts,
+    favoriteLoading,
+    favoritePending,
+    favoriteError,
     itemCount,
     subtotal,
     summary,
@@ -347,12 +491,14 @@ export function useShoppingBag() {
     syncRetryPending,
     error,
     initialize,
+    initializeFavorites,
     add,
     updateQuantity,
     remove,
     clear,
     clearAuthenticatedCart,
     toggleFavorite,
+    clearAuthenticatedFavorites,
     productForLine,
   }
 }

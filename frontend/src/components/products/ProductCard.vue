@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useAppStore } from '../../stores/store'
 
 const { formatPrice } = useAppStore()
-const props = defineProps({ product: { type: Object, required: true }, favorite: Boolean })
+const props = defineProps({ product: { type: Object, required: true }, favorite: Boolean, favoritePending: Boolean })
 const emit = defineEmits(['favorite'])
 
 const selectedColor = ref('')
@@ -63,7 +63,7 @@ const detailLocation = computed(() => ({
       <img v-if="imageSrc" class="product-card-image" :src="imageSrc" :alt="imageAlt" :style="{ objectPosition: product.imagePosition }" loading="lazy" />
       <div v-else class="product-card-image-fallback" role="img" :aria-label="`${productName}: imagen no disponible`"><span>Imagen no disponible</span></div>
       <!-- <span v-if="product.badge" class="product-badge">{{ product.badge }}</span> -->
-      <button class="favorite-button" :class="{ 'is-favorite': favorite }" type="button" :aria-label="favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'" :aria-pressed="favorite" @click.stop="emit('favorite', product.id)">
+      <button class="favorite-button" :class="{ 'is-favorite': favorite }" type="button" :disabled="favoritePending" :aria-busy="favoritePending" :aria-label="favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'" :aria-pressed="favorite" @click.stop="emit('favorite', product.id)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 5.8a5 5 0 0 0-7.1 0L12 7l-1.2-1.2a5 5 0 0 0-7.1 7.1L12 21l8.3-8.1a5 5 0 0 0 0-7.1Z" /></svg>
       </button>
     </div>
@@ -76,6 +76,7 @@ const detailLocation = computed(() => ({
         <span>{{ brandName }}<template v-if="selectedColor"> · {{ selectedColor }}</template></span>
         <span v-if="previousPrice" class="previous-price">{{ formatPrice(previousPrice) }}</span>
       </div>
+      <span v-if="product.disponible === false" class="product-card-availability">Agotado</span>
       <div v-if="colorOptions.length > 1" class="product-card-swatches" role="group" :aria-label="`Colores de ${productName}`">
         <button
           v-for="color in colorOptions"

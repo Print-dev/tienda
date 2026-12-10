@@ -15,7 +15,7 @@ const router = useRouter()
 const appStore = useAppStore()
 const { productos, categorias, storeIdentity, formatPrice } = appStore
 
-const { lines, favorites, itemCount, subtotal, remove, toggleFavorite, productForLine, syncRetryPending } = useShoppingBag()
+const { lines, favorites, favoritePending, favoriteError, itemCount, subtotal, remove, toggleFavorite, productForLine, syncRetryPending } = useShoppingBag()
 
 appStore.categorias.fetchCategories()
 onMounted(() => appStore.productos.fetchProductsRecomendados()) // es lo que aparece en recomendados de homeView
@@ -99,6 +99,14 @@ async function removeCartLine(line) {
     await remove(line)
   } catch {
     notify('No se pudo quitar el producto de tu bolsa.')
+  }
+}
+
+async function onFavorite(id) {
+  try {
+    await toggleFavorite(id)
+  } catch {
+    notify(favoriteError.value || 'No se pudo actualizar tu lista de favoritos.')
   }
 }
 
@@ -194,7 +202,8 @@ console.log("productos -> ", visibleProducts);
             :key="product.id"
             :product="product"
             :favorite="favorites.includes(product.id)"
-            @favorite="toggleFavorite"
+            :favorite-pending="favoritePending.includes(Number(product.id))"
+            @favorite="onFavorite"
           />
         </div>
         <div v-else class="empty-results">

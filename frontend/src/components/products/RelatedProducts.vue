@@ -4,6 +4,7 @@ import ProductCard from './ProductCard.vue'
 defineProps({
   products: { type: Array, default: () => [] },
   favorites: { type: Array, default: () => [] },
+  favoritePending: { type: Array, default: () => [] },
 })
 
 defineEmits(['favorite'])
@@ -20,6 +21,7 @@ defineEmits(['favorite'])
         :key="product.id"
         :product="product"
         :favorite="favorites.includes(product.id)"
+        :favorite-pending="favoritePending.includes(Number(product.id))"
         @favorite="$emit('favorite', $event)"
       />
     </div>

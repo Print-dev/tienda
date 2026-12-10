@@ -64,6 +64,11 @@ router.beforeEach(async (to) => {
   } catch {
     // Un fallo del carrito se muestra en la bolsa; no bloquea el catálogo ni el checkout.
   }
+  try {
+    await useShoppingBag().initializeFavorites(authStore.isAuthenticated)
+  } catch {
+    // Los errores de favoritos se conservan en el store y no bloquean la navegación.
+  }
 
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
   if (requiresAuth && !authStore.isAuthenticated) {

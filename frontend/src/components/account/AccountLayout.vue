@@ -5,10 +5,12 @@ import AppHeader from '../common/AppHeader.vue'
 import AccountFooter from './AccountFooter.vue'
 import { useShoppingBag } from '../../composables/useShoppingBag'
 import { useAuthStore } from '../../stores/auth'
+import { useAddressesStore } from '../../stores/addresses'
 
 const route = useRoute()
 const router = useRouter()
-const { itemCount, favorites, clearAuthenticatedCart, initialize } = useShoppingBag()
+const { itemCount, favorites, clearAuthenticatedCart, clearAuthenticatedFavorites, initialize, initializeFavorites } = useShoppingBag()
+const addressesStore = useAddressesStore()
 const authStore = useAuthStore()
 const logoutError = ref('')
 const initials = computed(() => String(authStore.user?.name ?? '')
@@ -41,7 +43,10 @@ async function signOut() {
   try {
     await authStore.logout()
     clearAuthenticatedCart()
+    clearAuthenticatedFavorites()
+    addressesStore.clear()
     await initialize(false).catch(() => {})
+    await initializeFavorites(false).catch(() => {})
     await router.replace({ name: 'home' })
   } catch {
     logoutError.value = 'No se pudo cerrar la sesión. Inténtalo de nuevo.'

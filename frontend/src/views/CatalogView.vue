@@ -18,7 +18,7 @@ const productos = computed(() => productosStore.items)
 const loading = computed(() => productosStore.loading)
 const error = computed(() => productosStore.error)
 const meta = computed(() => productosStore.meta)
-const { favorites, itemCount, toggleFavorite } = useShoppingBag()
+const { favorites, favoritePending, favoriteError, itemCount, toggleFavorite } = useShoppingBag()
 
 const filters = ref({
   category: route.name === 'category' ? String(route.params.slug ?? '') : '',
@@ -186,6 +186,14 @@ function notify(message) {
   toastTimer = window.setTimeout(() => { toast.value = '' }, 2400)
 }
 
+async function onFavorite(id) {
+  try {
+    await toggleFavorite(id)
+  } catch {
+    notify(favoriteError.value || 'No se pudo actualizar tu lista de favoritos.')
+  }
+}
+
 function applyFilters(next) {
   const categoryChanged = next.category !== filters.value.category
   filters.value = next
@@ -247,7 +255,7 @@ function retryLoading() {
           <div class="catalog-toolbar"><p id="catalog-results-title"><strong>{{ resultCount }}</strong> {{ resultCount === 1 ? 'producto' : 'productos' }}<span> encontrados</span></p><label class="catalog-sort-label" for="catalog-sort">Ordenar por<select id="catalog-sort" v-model="filters.sort" class="catalog-select catalog-sort"><option value="relevance">Relevancia</option><option value="price-asc">Precio: menor a mayor</option><option value="price-desc">Precio: mayor a menor</option><option value="recent">Más recientes</option></select></label></div>
           <div v-if="activeFilters.length" class="catalog-active-filters" aria-label="Filtros activos"><span>Aplicados:</span><button v-for="(filter, index) in activeFilters" :key="filter.key + '-' + (filter.value || index)" class="catalog-active-chip" type="button" :aria-label="'Quitar filtro ' + filter.label" @click="removeFilter(filter)">{{ filter.label }} <span aria-hidden="true">×</span></button><button class="catalog-clear-inline" type="button" @click="clearFilters">Limpiar todo</button></div>
           <div v-if="loading && !productos.length" class="catalog-empty-state" aria-live="polite"><span class="catalog-empty-mark">n.</span><h2>Cargando productos</h2><p>Estamos consultando el catálogo.</p></div>
-          <div v-else-if="shownProducts.length" class="product-grid catalog-product-grid"><ProductCard v-for="product in shownProducts" :key="product.slug" :product="product" :favorite="favorites.includes(product.id)" @favorite="toggleFavorite" /></div>
+          <div v-else-if="shownProducts.length" class="product-grid catalog-product-grid"><ProductCard v-for="product in shownProducts" :key="product.slug" :product="product" :favorite="favorites.includes(product.id)" :favorite-pending="favoritePending.includes(Number(product.id))" @favorite="onFavorite" /></div>
           <div v-else-if="!loading && !error" class="catalog-empty-state"><span class="catalog-empty-mark">n.</span><h2>No encontramos productos con esos filtros</h2><p>Prueba con otra búsqueda o elimina alguno de los filtros aplicados.</p><button class="button button-dark" type="button" @click="clearFilters">Limpiar filtros</button></div>
           <div v-if="shownProducts.length < productos.length || hasNextPage" class="catalog-load-more"><p>Mostrando {{ shownProducts.length }} de {{ resultCount }} productos</p><button class="button button-outline" type="button" :disabled="loading" @click="loadMore">{{ loading ? 'Cargando…' : 'Cargar más productos' }}</button></div>
         </section>

@@ -12,7 +12,7 @@ const router = useRouter() // sirve para navegar a otras rutas desde el script, 
 const appStore = useAppStore()
 const formatPrice = appStore.formatPrice
 const storeIdentity = appStore.storeIdentity
-const { lines, favorites, itemCount, subtotal, add, remove, productForLine, toggleFavorite } = useShoppingBag()
+const { lines, favorites, favoritePending, favoriteError, itemCount, subtotal, add, remove, productForLine, toggleFavorite } = useShoppingBag()
 // ESTADOS LOCALES
 const quantity = ref(1) // cantidad que se quiere comprar; comienza en 1
 const activeImage = ref(0) //activeImage
@@ -203,6 +203,14 @@ function notify(message) {
   toastTimer = window.setTimeout(() => (toast.value = ''), 2600)
 }
 
+async function onFavorite(id) {
+  try {
+    await toggleFavorite(id)
+  } catch {
+    notify(favoriteError.value || 'No se pudo actualizar tu lista de favoritos.')
+  }
+}
+
 async function addToBag() {
   if (!product.value || !currentVariant.value) return
   const orderedQuantity = Math.min(maxQuantity.value, Math.max(1, Number(quantity.value) || 1))
@@ -363,7 +371,8 @@ onBeforeUnmount(() => {
       v-if="product && relatedProducts.length"
       :products="relatedProducts"
       :favorites="favorites"
-      @favorite="toggleFavorite"
+      :favorite-pending="favoritePending"
+      @favorite="onFavorite"
     />
 
     <footer class="detail-footer"><div class="page-wrap"><RouterLink class="wordmark" :to="{ name: 'home' }"><span class="wordmark-mark">{{ storeIdentity.mark }}</span>{{ storeIdentity.name }}</RouterLink><span>Ropa para todos los días.</span><RouterLink :to="{ name: 'home' }">Seguir explorando</RouterLink></div></footer>
