@@ -17,6 +17,7 @@ import AccountFavoritesView from '../views/account/AccountFavoritesView.vue'
 import AccountOrdersView from '../views/account/AccountOrdersView.vue'
 import AccountOrderDetailView from '../views/account/AccountOrderDetailView.vue'
 import { useAuthStore } from '../stores/auth'
+import { useShoppingBag } from '../composables/useShoppingBag'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -58,6 +59,11 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
   await authStore.initialize()
+  try {
+    await useShoppingBag().initialize(authStore.isAuthenticated)
+  } catch {
+    // Un fallo del carrito se muestra en la bolsa; no bloquea el catálogo ni el checkout.
+  }
 
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
   if (requiresAuth && !authStore.isAuthenticated) {

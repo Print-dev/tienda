@@ -37,4 +37,9 @@ class ProductoVariante extends Model
     {
         return $this->belongsToMany(OpcionValor::class, 'variante_opcion_valores', 'producto_variante_id', 'opcion_valor_id');
     }
+
+    public function carritoItems(): HasMany
+    {
+        return $this->hasMany(CarritoItem::class, 'producto_variante_id');
+    }
 }

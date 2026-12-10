@@ -8,7 +8,7 @@ import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
 const router = useRouter()
-const { itemCount, favorites } = useShoppingBag()
+const { itemCount, favorites, clearAuthenticatedCart, initialize } = useShoppingBag()
 const authStore = useAuthStore()
 const logoutError = ref('')
 const initials = computed(() => String(authStore.user?.name ?? '')
@@ -40,6 +40,8 @@ async function signOut() {
   logoutError.value = ''
   try {
     await authStore.logout()
+    clearAuthenticatedCart()
+    await initialize(false).catch(() => {})
     await router.replace({ name: 'home' })
   } catch {
     logoutError.value = 'No se pudo cerrar la sesión. Inténtalo de nuevo.'

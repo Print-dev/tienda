@@ -102,6 +102,7 @@ const discount = computed(() => {
   return Math.round((1 - product.value.price / product.value.previousPrice) * 100)
 })
 const stock = computed(() => Number(currentVariant.value?.stock ?? 0))
+const maxQuantity = computed(() => Math.min(10, stock.value))
 
 watch(() => route.params.slug, (slug) => {
   if (slug) {
@@ -202,12 +203,18 @@ function notify(message) {
   toastTimer = window.setTimeout(() => (toast.value = ''), 2600)
 }
 
-function addToBag() {
+async function addToBag() {
   if (!product.value || !currentVariant.value) return
-  const orderedQuantity = Math.min(stock.value, Math.max(1, Number(quantity.value) || 1))
+  const orderedQuantity = Math.min(maxQuantity.value, Math.max(1, Number(quantity.value) || 1))
   quantity.value = orderedQuantity
-  add({ ...product.value, color: selectedColor.value, size: selectedSize.value }, orderedQuantity, currentVariant.value.sku)
-  notify(`${product.value.name} se agregó a tu bolsa`)
+  try {
+    await add(product.value, orderedQuantity, currentVariant.value.id)
+    notify(`${product.value.name} se agregó a tu bolsa`)
+  } catch (error) {
+    notify(error.response?.data?.errors?.cantidad?.[0]
+      ?? error.response?.data?.errors?.variante_id?.[0]
+      ?? 'No se pudo agregar este producto. Revisa su disponibilidad.')
+  }
 }
 
 onBeforeUnmount(() => {
@@ -316,8 +323,8 @@ onBeforeUnmount(() => {
           <div class="detail-buy-row">
             <label class="quantity-control"><span class="sr-only">Cantidad</span>
               <button type="button" aria-label="Restar una unidad" :disabled="quantity <= 1" @click="quantity = Math.max(1, quantity - 1)">−</button>
-              <input v-model.number="quantity" type="number" min="1" :max="stock" aria-label="Cantidad" @change="quantity = Math.min(stock, Math.max(1, Number(quantity) || 1))" />
-              <button type="button" aria-label="Sumar una unidad" :disabled="quantity >= stock" @click="quantity = Math.min(stock, quantity + 1)">+</button>
+              <input v-model.number="quantity" type="number" min="1" :max="maxQuantity" aria-label="Cantidad" @change="quantity = Math.min(maxQuantity, Math.max(1, Number(quantity) || 1))" />
+              <button type="button" aria-label="Sumar una unidad" :disabled="quantity >= maxQuantity" @click="quantity = Math.min(maxQuantity, quantity + 1)">+</button>
             </label>
             <button class="button button-dark detail-add-button" type="button" :disabled="!currentVariant || stock < 1" @click="addToBag">Agregar a la bolsa</button>
           </div>

@@ -1,361 +1,31 @@
-# AGENTS.md
+# AGENTS.md — Etapa 3: Carrito de compras
 
-## 1. Arquitectura del proyecto
+## 1. Contexto y arquitectura del proyecto
 
-El proyecto utiliza una arquitectura separada:
+Este proyecto es un e-commerce desarrollado con una arquitectura separada:
 
 - **Backend:** Laravel REST API.
 - **Frontend:** Vue 3 + Vite.
 - **Comunicación:** Axios.
-- **Estado compartido:** Pinia.
+- **Estado global:** Pinia.
 - **Navegación:** Vue Router.
-- **Autenticación:** Laravel Sanctum mediante cookies de sesión.
+- **Autenticación:** Laravel Sanctum en modo SPA mediante sesiones y cookies.
 
-El frontend y el backend deben mantenerse independientes. La comunicación entre ambos se realiza mediante endpoints REST.
+El frontend Vue es independiente de Laravel. No se deben mezclar las responsabilidades de ambas aplicaciones.
+
+La interfaz del catálogo, los detalles de productos, la bolsa de compras y el checkout ya tienen implementaciones visuales en Vue. Se deben aprovechar las implementaciones existentes.
+
+`SHOP.md` es la referencia visual principal del proyecto. Debe respetarse y no modificarse. Sus indicaciones corresponden al diseño de la interfaz, no a la arquitectura del backend.
+
+---
 
 ## 2. Principios generales de desarrollo
 
-Todo el código nuevo o modificado debe seguir estos principios:
+El código debe mantenerse simple, legible y fácil de mantener.
 
-- Escribir código simple, legible y fácil de mantener.
-- Priorizar la claridad antes que la sofisticación.
-- Utilizar nombres descriptivos para variables, funciones, métodos y componentes.
-- Evitar sobreingeniería y abstracciones innecesarias.
-- No crear servicios, composables, helpers o componentes si no aportan una utilidad real.
-- Evitar funciones demasiado extensas y responsabilidades mezcladas.
-- Evitar anidaciones profundas y expresiones ternarias complejas.
-- No duplicar lógica innecesariamente.
-- Reutilizar el código existente cuando tenga sentido.
-- No agregar dependencias sin una necesidad justificada.
-- Mantener la estructura actual del proyecto.
-- Utilizar Composition API y `<script setup>` en Vue.
-- Aplicar correctamente `ref`, `reactive` y `computed`.
-- Seguir las convenciones de Laravel, Eloquent, Form Requests y API Resources cuando corresponda.
+Priorizar la claridad sobre la sofisticación. No buscar soluciones innecesariamente complejas.
 
-**Importante:** no se busca escribir la menor cantidad de código posible, sino escribir código que sea fácil de entender, modificar y mantener.
-
-## 3. Estado de las etapas
-
-La primera etapa de integración del módulo de productos ya fue completada.
-
-Actualmente, el proyecto se encuentra en la segunda etapa: **autenticación y perfil de usuario**.
-
-No comenzar ninguna otra etapa hasta completar y verificar la actual.
-
-## 4. Etapa actual: autenticación y perfil de usuario
-
-El objetivo es implementar la autenticación y la gestión básica del perfil de usuario, conectando Laravel con las vistas existentes de Vue 3.
-
-Esta implementación servirá como base para futuras funcionalidades que dependerán de un usuario autenticado.
-
-### 4.1. Decisiones de arquitectura (definitivas)
-
-**Mecanismo de autenticación**
-
-- Utilizar exclusivamente Laravel Sanctum en modo SPA con autenticación mediante cookies de sesión.
-- No utilizar autenticación mediante Bearer Tokens, JWT, `createToken()`, `plainTextToken` ni almacenar tokens de autenticación en `localStorage` o `sessionStorage`.
-- No utilizar Fortify para implementar el flujo de autenticación de este proyecto.
-- Implementar controladores propios para registro, inicio de sesión, cierre de sesión y gestión de la sesión.
-- Utilizar los mecanismos nativos de autenticación y sesiones de Laravel junto con Sanctum.
-- Proteger las rutas privadas utilizando `auth:sanctum`.
-- No implementar dos sistemas de autenticación independientes.
-
-**Dependencias existentes: Sanctum y Fortify**
-
-Actualmente:
-
-- Sanctum aparece declarado en `composer.json` y será el mecanismo de autenticación utilizado.
-- Fortify aparece en `composer.lock`, pero su presencia no significa necesariamente que esté siendo utilizado activamente.
-
-Antes de modificar las dependencias:
-
-- Comprobar si Sanctum y Fortify están instalados.
-- Revisar `composer.json` y `composer.lock`.
-- Utilizar `composer show` y `composer why` cuando sea necesario para conocer las dependencias.
-- Comprobar si Fortify es una dependencia directa o indirecta y si algún paquete necesita utilizarlo.
-- Revisar si existen rutas, controladores o proveedores de Fortify activos.
-- No utilizar las rutas ni controladores de Fortify para este flujo de autenticación.
-- No desinstalar Fortify automáticamente.
-- No modificar `composer.json` ni `composer.lock` para eliminar dependencias sin comprobar primero sus usos y dependencias.
-
-Si se detecta alguna incompatibilidad o dependencia innecesaria, informar antes de realizar modificaciones.
-
-### 4.2. Análisis previo del proyecto
-
-Antes de modificar código:
-
-- Revisar cómo está implementada actualmente la autenticación en Laravel.
-- Identificar los controladores, modelos, rutas, middleware y validaciones existentes.
-- Revisar la configuración actual de Sanctum.
-- Comprobar si existe `$middleware->statefulApi()` en `bootstrap/app.php`.
-- Revisar la configuración de sesiones y cookies.
-- Examinar las rutas existentes para evitar duplicaciones.
-- Revisar la configuración actual de Axios.
-- Examinar los stores de Pinia y el sistema de Vue Router.
-- Identificar las vistas y componentes existentes de login, registro y perfil.
-- Revisar cómo se gestionan actualmente los errores y las respuestas de la API.
-- Identificar el funcionamiento de `useDemoAccount` y las pantallas que todavía utilizan información simulada.
-
-No asumir que la implementación actual está incompleta o incorrecta sin revisarla primero.
-
-### 4.3. Contrato de API
-
-Mantener el siguiente contrato de API:
-
-| Método | Ruta                    | Éxito         | Errores  |
-| ------ | ----------------------- | ------------- | -------- |
-| GET    | `/sanctum/csrf-cookie`  | 204           | —        |
-| POST   | `/api/v1/auth/register` | 201 + usuario | 422      |
-| POST   | `/api/v1/auth/login`    | 200 + usuario | 422      |
-| POST   | `/api/v1/auth/logout`   | 204           | 401      |
-| GET    | `/api/v1/auth/me`       | 200 + usuario | 401      |
-| PUT    | `/api/v1/perfil`        | 200 + usuario | 401, 422 |
-
-**Reglas del contrato:**
-
-- El usuario debe devolverse siempre mediante un API Resource, nunca directamente mediante el modelo Eloquent.
-- No exponer contraseñas, tokens ni información interna innecesaria.
-- No permitir que el cliente modifique `role` ni `is_active`.
-- Los errores de autenticación deben utilizar respuestas claras y consistentes.
-- Utilizar los códigos HTTP definidos en el contrato.
-- Si existe alguna incompatibilidad técnica con las rutas o respuestas actuales, informar antes de modificar el contrato.
-- No crear endpoints adicionales sin una necesidad justificada.
-
-### 4.4. Backend: Laravel API
-
-**Registro**
-
-- Permitir registrar nuevos usuarios.
-- Validar los datos recibidos mediante Form Requests cuando corresponda.
-- Comprobar la unicidad del correo electrónico.
-- No permitir asignar roles o estados privilegiados desde el formulario.
-- Asignar los valores iniciales del usuario desde el backend.
-- Evitar registros con información inválida.
-- Mantener el comportamiento del registro coherente con la vista existente.
-
-**Inicio de sesión**
-
-- Permitir iniciar sesión con las credenciales correspondientes.
-- Utilizar la autenticación de sesión de Laravel.
-- Regenerar la sesión después de autenticar al usuario.
-- Devolver los datos del usuario mediante un API Resource.
-- Mostrar respuestas genéricas ante credenciales incorrectas, sin revelar si el correo existe.
-- Aplicar límites de intentos de inicio de sesión.
-
-**Usuario autenticado**
-
-- Crear o completar el endpoint `/api/v1/auth/me`.
-- Obtener los datos del usuario mediante el mecanismo de autenticación de Sanctum.
-- Proteger el endpoint con `auth:sanctum`.
-- Devolver únicamente los datos necesarios para el frontend.
-- Responder con 401 cuando no exista una sesión autenticada.
-
-**Cierre de sesión**
-
-- Permitir cerrar la sesión del usuario autenticado.
-- Invalidar correctamente la sesión.
-- Regenerar el token CSRF después del cierre de sesión.
-- Impedir que las rutas privadas sigan siendo accesibles con la sesión anterior.
-
-**Perfil**
-
-- Obtener la información del perfil del usuario autenticado.
-- Permitir actualizar los datos personales contemplados en el modelo y la vista existentes.
-- Validar correctamente la información antes de actualizarla.
-- Comprobar la unicidad del correo cuando corresponda.
-- Evitar que un usuario pueda modificar información perteneciente a otro usuario.
-- No permitir actualizar roles, estados administrativos u otros campos protegidos.
-- Devolver los datos actualizados mediante un API Resource.
-
-### 4.5. Configuración de Sanctum, sesiones y cookies
-
-Comprobar y configurar correctamente:
-
-**Middleware**
-
-- Verificar que `$middleware->statefulApi()` esté configurado en `bootstrap/app.php`.
-- Comprobar que las solicitudes del frontend sean reconocidas como solicitudes stateful.
-
-**Dominios**
-
-- Configurar `SANCTUM_STATEFUL_DOMAINS` incluyendo el puerto del frontend de desarrollo, por ejemplo `localhost:5173`.
-- Utilizar siempre `localhost` en desarrollo.
-- No mezclar solicitudes entre `localhost` y `127.0.0.1`.
-- En producción, configurar correctamente los subdominios que compartirán la sesión.
-
-**Sesiones**
-
-- Comprobar que `SESSION_DRIVER` esté configurado correctamente.
-- Si se utiliza el controlador de base de datos, comprobar que exista la tabla `sessions` y que sus migraciones estén ejecutadas.
-- Mantener `SameSite=Lax` cuando sea compatible con la arquitectura.
-- Utilizar cookies `Secure` en producción mediante HTTPS.
-- Configurar correctamente el dominio de las cookies para compartir la sesión entre los subdominios correspondientes.
-- Mantener `HttpOnly` en la cookie de sesión.
-
-**Cookies CSRF**
-
-- La cookie de sesión debe ser HttpOnly.
-- La cookie `XSRF-TOKEN` debe ser accesible por JavaScript para que Axios pueda leerla y enviar el encabezado CSRF correspondiente.
-- No configurar ambas cookies con HttpOnly indiscriminadamente.
-
-### 4.6. Proxy de Vite y Axios
-
-Para el entorno de desarrollo, utilizar el proxy de Vite.
-
-- Configurar el proxy para reenviar las solicitudes de `/api` y `/sanctum` hacia Laravel.
-- Mantener el frontend y el backend independientes.
-- Utilizar las rutas correspondientes sin duplicar prefijos.
-- Evitar depender de CORS directo en desarrollo cuando el proxy permita resolver la comunicación.
-- No hardcodear direcciones del backend en diferentes componentes.
-
-Configuración de Axios:
-
-- Utilizar `withCredentials: true`.
-- Utilizar `withXSRFToken: true` cuando corresponda.
-- Enviar el encabezado `Accept: application/json`.
-- Solicitar la cookie CSRF mediante `/sanctum/csrf-cookie` antes de iniciar las operaciones que necesiten protección CSRF, como login y registro.
-- Permitir que el navegador gestione automáticamente las cookies.
-- No leer ni almacenar manualmente identificadores de sesión.
-
-En producción, configurar la comunicación entre los subdominios correspondientes, incluyendo CORS con orígenes explícitos y `supports_credentials=true` cuando sea necesario.
-
-Nunca utilizar `Access-Control-Allow-Origin: *` junto con credenciales.
-
-### 4.7. Manejo de errores 401 y 419
-
-**Error 401**
-
-- Un 401 recibido en `GET /api/v1/auth/me` durante la comprobación inicial significa que no existe una sesión activa.
-- No mostrarlo como un error al usuario.
-- No provocar redirecciones innecesarias durante la inicialización.
-- Un 401 en una solicitud que requiere autenticación debe limpiar el estado de autenticación y redirigir al login.
-- No cerrar la sesión local por un 401 recibido en una solicitud pública.
-- No aplicar esta lógica a las solicitudes de login, registro o comprobación inicial de `/auth/me`.
-
-**Error 419**
-
-- Ante un 419, solicitar nuevamente `/sanctum/csrf-cookie`.
-- Después, reintentar la solicitud original una sola vez.
-- Utilizar una marca para identificar las solicitudes que ya fueron reintentadas.
-- Evitar ciclos infinitos de reintentos.
-- Si vuelve a producirse un 419, tratarlo como un problema de sesión o CSRF y gestionarlo adecuadamente.
-
-**Redirecciones**
-
-- El parámetro `redirect` solo debe aceptar rutas internas de la aplicación.
-- No permitir redirecciones hacia dominios externos.
-- Si no existe una ruta de retorno válida, utilizar la página correspondiente por defecto.
-
-### 4.8. Frontend: Vue 3
-
-Conectar las vistas existentes con Laravel mediante Axios.
-
-**Registro**
-
-- Conectar el formulario existente con el endpoint de registro.
-- Mostrar errores de validación.
-- Gestionar correctamente el registro exitoso.
-- Mantener el diseño y los componentes actuales.
-
-**Inicio de sesión**
-
-- Conectar el formulario de login con el endpoint correspondiente.
-- Obtener previamente la cookie CSRF.
-- Enviar las credenciales mediante Axios.
-- No guardar tokens de autenticación en el navegador.
-- Actualizar el estado de autenticación de Pinia después del inicio de sesión.
-- Gestionar credenciales incorrectas y errores de conexión.
-
-**Store de autenticación**
-
-- Utilizar un store de Pinia para gestionar el usuario autenticado.
-- Mantener en él únicamente el estado y la información necesarios.
-- Obtener los datos reales del usuario desde Laravel.
-- Utilizar el store como única fuente de verdad para la autenticación.
-- No persistir tokens ni identificadores de sesión en `localStorage` o `sessionStorage`.
-- No utilizar plugins de persistencia para almacenar credenciales o estado de autenticación.
-- Mantener los datos del usuario en memoria mediante Pinia.
-
-**Comprobación de sesión**
-
-- Al iniciar la aplicación, comprobar la sesión consultando `/api/v1/auth/me`.
-- Realizar esta comprobación una sola vez durante el arranque.
-- Evitar solicitudes repetidas e innecesarias.
-- Si el usuario no está autenticado, mantener el estado como no autenticado sin mostrar errores.
-- Permitir que la sesión siga funcionando después de recargar una página.
-
-**Cierre de sesión**
-
-- Conectar la acción de cerrar sesión con Laravel.
-- Limpiar el estado de autenticación en Pinia.
-- Redirigir al usuario según el comportamiento actual del proyecto.
-
-**Perfil**
-
-- Conectar la vista existente con los datos reales del usuario.
-- Permitir visualizar y actualizar los datos personales.
-- Mostrar errores de validación.
-- Mostrar confirmaciones después de una actualización exitosa.
-- Mantener el diseño y los componentes existentes.
-
-### 4.9. useDemoAccount y pantallas fuera de alcance
-
-Actualmente existen funcionalidades que todavía utilizan datos simulados mediante `useDemoAccount`.
-
-Durante esta etapa:
-
-- Crear o adaptar el store real de autenticación conectado a Laravel.
-- El store de Pinia será la única fuente de verdad para el usuario real y su estado de autenticación.
-- Conservar `useDemoAccount` únicamente para los datos simulados de las pantallas que todavía están fuera del alcance de esta etapa.
-- No utilizar `useDemoAccount` para determinar si un usuario está autenticado.
-- No permitir que `useDemoAccount` controle las rutas privadas.
-- No mantener dos fuentes diferentes para el estado de autenticación.
-- No implementar todavía las funcionalidades simuladas que pertenecen a etapas futuras.
-
-### 4.10. Vue Router
-
-Revisar y completar la protección de rutas:
-
-- Las páginas privadas deben requerir autenticación.
-- Las páginas públicas deben seguir siendo accesibles sin iniciar sesión.
-- El guard del router debe esperar la comprobación inicial de sesión antes de decidir si permite el acceso a una ruta privada.
-- La comprobación debe realizarse una sola vez y reutilizar su resultado.
-- Evitar redirecciones innecesarias o ciclos de navegación.
-- Conservar la ruta de destino mediante `?redirect` cuando corresponda.
-- Si una sesión expira, gestionar correctamente el estado y redirigir al login.
-- La protección del frontend no reemplaza la protección de las rutas del backend.
-
-### 4.11. Seguridad adicional
-
-- Aplicar límites de intentos en login y registro.
-- Utilizar mensajes genéricos para credenciales incorrectas.
-- No aceptar `role` ni estado "activo" desde el cliente.
-- No exponer datos sensibles en los API Resources.
-- Validar todos los datos recibidos en el backend.
-- Evitar asignaciones masivas de campos protegidos.
-- Proteger todas las operaciones que necesiten un usuario autenticado.
-- No confiar únicamente en las validaciones del frontend.
-
-## 5. Límites de esta etapa
-
-Trabajar exclusivamente en autenticación y perfil de usuario.
-
-No implementar todavía:
-
-- Recuperación de contraseña.
-- Verificación de correo electrónico.
-- Cambio de contraseña.
-- Gestión de direcciones.
-- Lista de favoritos.
-- Historial de pedidos.
-- Seguimiento de compras.
-- Otras funcionalidades que dependan del usuario autenticado.
-
-No modificar el módulo de productos que ya fue integrado, salvo que exista una dependencia técnica indispensable.
-
-No modificar funcionalidades ajenas a esta etapa.
-
-## 6. Forma de trabajo
+Reglas obligatorias:
 
 - Trabajar progresivamente, sin realizar modificaciones masivas.
 - Analizar primero y modificar después.
@@ -370,93 +40,1088 @@ No modificar funcionalidades ajenas a esta etapa.
 - Verificar cada parte antes de continuar con la siguiente.
 - Mantener el código simple, legible y fácil de mantener.
 
-Si existe alguna decisión técnica que no pueda resolverse revisando el código actual, explicar el problema antes de asumir una solución.
+Evitar:
 
-## 7. Verificación y pruebas
+- Abstracciones innecesarias.
+- Servicios, composables o componentes que no aporten una responsabilidad real.
+- Funciones demasiado extensas.
+- Condicionales y ternarios complejos.
+- Código duplicado.
+- Anidaciones excesivas.
+- Múltiples fuentes de verdad para el mismo estado.
+- Refactorizaciones ajenas al alcance.
+- Dependencias adicionales sin justificación.
 
-Antes de realizar modificaciones:
+El objetivo no es escribir la menor cantidad de código posible, sino implementar una solución fácil de entender, mantener y ampliar.
 
-- Ejecutar `php artisan test`.
-- Registrar los resultados como línea base.
-- Identificar los errores preexistentes.
-- No atribuir automáticamente al nuevo desarrollo los errores que ya existían.
+---
 
-Durante y después de la implementación:
+## 3. Estado actual y alcance de esta etapa
 
-- Comprobar el registro.
-- Comprobar el inicio de sesión.
-- Comprobar la obtención del usuario autenticado.
-- Comprobar el cierre de sesión.
-- Comprobar la actualización del perfil.
-- Comprobar los accesos a rutas privadas y públicas.
-- Comprobar las respuestas 401 y 419.
-- Comprobar la persistencia de sesión después de recargar la página.
-- Ejecutar `php artisan test` nuevamente.
-- Ejecutar las verificaciones pertinentes del frontend.
+### Etapas anteriores
 
-**Pruebas de autenticación**
+**Etapa 1 — Catálogo de productos**
 
-En los tests de feature que necesiten comprobar el comportamiento stateful, utilizar el encabezado:
+La integración del módulo de productos y categorías con Laravel API está completada.
 
-`Origin: http://localhost:5173`
+**Etapa 2 — Autenticación y perfil**
 
-No asumir que las pruebas automatizadas demuestran por sí solas que CORS, cookies y CSRF funcionan correctamente en el navegador.
+Se ha trabajado en:
 
-**Verificación en navegador**
+- Registro de usuarios.
+- Inicio de sesión.
+- Cierre de sesión.
+- Consulta del usuario autenticado.
+- Actualización del perfil.
+- Sanctum en modo SPA.
+- Sesiones mediante cookies.
+- Protección de endpoints privados.
+- Estado de autenticación mediante Pinia.
+- Protección de rutas mediante Vue Router.
 
-Comprobar:
+Antes de comenzar, verificar que la autenticación funcione correctamente, especialmente las sesiones y cookies de Sanctum, ya que el carrito persistente estará asociado al usuario autenticado.
 
-- Que la cookie de sesión esté configurada con HttpOnly.
-- Que `XSRF-TOKEN` sea accesible para Axios.
-- Que la sesión se mantenga al recargar una página privada.
-- Que el cierre de sesión invalide la sesión.
-- Que un usuario no autenticado no pueda acceder a endpoints privados.
-- Que no se almacenen tokens de autenticación en `localStorage` ni `sessionStorage`.
+No volver a implementar la autenticación ni reemplazar su funcionamiento.
 
-## 8. Referencia visual
+Si existe algún problema en esta etapa anterior que impida implementar el carrito, identificarlo y explicar por qué debe corregirse antes de continuar.
 
-`SHOP.md` continúa siendo la referencia visual principal del frontend.
+### Etapa actual — Carrito de compras
 
-- Respetar sus estilos, colores, tipografía, espaciados y componentes.
-- Mantener la coherencia visual de las vistas existentes.
-- Conservar el diseño actual de login, registro y perfil.
-- No modificar `SHOP.md`.
-- No aplicar las reglas visuales a la arquitectura o lógica del backend.
+El objetivo es implementar el carrito con soporte para invitados y usuarios autenticados.
 
-## 9. Criterios para finalizar esta etapa
+Se utilizarán dos modalidades:
 
-La etapa se considerará terminada cuando:
+**Carrito de invitado:**
 
-- El registro funcione correctamente desde Vue y Laravel.
-- El inicio de sesión funcione mediante cookies de sesión de Sanctum.
-- No se utilicen tokens de autenticación en localStorage ni sessionStorage.
-- Se pueda obtener la información del usuario autenticado.
-- El cierre de sesión invalide correctamente la sesión.
-- El perfil muestre información real del usuario.
-- Se puedan actualizar los datos personales permitidos.
-- Las rutas privadas estén protegidas correctamente.
-- La comprobación inicial de sesión funcione correctamente.
-- Los errores de validación y autenticación se gestionen adecuadamente.
-- CSRF, cookies y sesiones funcionen correctamente.
-- Las funcionalidades existentes del catálogo y productos sigan funcionando.
-- Las pruebas y verificaciones pertinentes hayan sido ejecutadas.
+- Se mantiene temporalmente en el navegador.
+- Se utiliza para visitantes que todavía no iniciaron sesión.
+- Permite agregar productos, modificar cantidades, eliminarlos y consultar la bolsa.
+- Se conserva al actualizar o cerrar el navegador.
+- No requiere crear registros en la base de datos de Laravel.
 
-Al finalizar, presentar un resumen que indique:
+**Carrito de usuario autenticado:**
+
+- Se persiste en Laravel y MySQL.
+- Está asociado al usuario autenticado.
+- Se recupera mediante la sesión de Sanctum.
+- Permite conservar los productos aunque el usuario cierre el navegador o cierre sesión.
+
+Cuando un invitado inicia sesión o se registra, sus productos deben sincronizarse con el carrito persistente de su cuenta.
+
+No se deben implementar todavía las funcionalidades de las siguientes etapas.
+
+---
+
+## 4. Decisiones de arquitectura ya tomadas
+
+Las siguientes decisiones deben respetarse. No volver a proponer alternativas sin que exista una incompatibilidad técnica real en el proyecto.
+
+### 4.1. Nomenclatura
+
+Se utilizarán nombres en español, siguiendo las convenciones del proyecto:
+
+- Tabla: `carritos`.
+- Tabla: `carrito_items`.
+- Modelo: `Carrito`.
+- Modelo: `CarritoItem`.
+- Rutas bajo: `/api/v1/carrito`.
+
+Si ya existen tablas o modelos equivalentes en inglés, como `carts` y `cart_items`, informar antes de reutilizarlos o modificarlos.
+
+No crear estructuras duplicadas.
+
+En la interfaz se conserva el término visual **bolsa**. Los nombres internos de las tablas y modelos no obligan a cambiar los textos de la interfaz.
+
+### 4.2. Relación con variantes
+
+Cada artículo del carrito referencia únicamente una variante mediante `variante_id`.
+
+El producto, su información comercial y sus opciones se obtienen a través de las relaciones de la variante.
+
+No guardar un `producto_id` adicional en el artículo del carrito si no existe una necesidad técnica demostrada.
+
+Esta decisión presupone que los productos que pueden comprarse tienen una variante asociada, incluso cuando no poseen opciones visibles como talla o color.
+
+Durante el análisis comprobar que el catálogo actual cumple esta condición.
+
+Si existen productos comprables sin variantes, informar y proponer una solución compatible antes de modificar la estructura.
+
+### 4.3. Un carrito persistente por usuario
+
+La tabla `carritos` tendrá una relación de uno a uno con el usuario:
+
+- `user_id` único.
+- Un usuario autenticado tendrá como máximo un carrito persistente.
+- Cada combinación `(carrito_id, variante_id)` será única en `carrito_items`.
+
+No se necesita un campo de estado para el carrito en esta etapa.
+
+En una etapa posterior, el carrito se vaciará cuando se cree y confirme un pedido, según la implementación del proceso de compra.
+
+No implementar ahora la creación de pedidos ni el vaciado asociado a pedidos.
+
+### 4.4. Invitados
+
+Los invitados sí pueden tener una bolsa de compras.
+
+No exigir registro ni inicio de sesión para:
+
+- Navegar por el catálogo.
+- Consultar productos.
+- Agregar productos a la bolsa.
+- Cambiar cantidades.
+- Eliminar artículos.
+- Consultar la bolsa.
+- Acceder al checkout.
+- Consultar el resumen de compra.
+
+La autenticación se exige únicamente cuando el visitante intenta continuar con la confirmación de la compra.
+
+No utilizar una cookie de sesión de Laravel ni crear registros en MySQL para cada invitado solamente por agregar productos.
+
+El carrito de invitado se conserva temporalmente en el frontend y se sincroniza con Laravel después de la autenticación.
+
+### 4.5. Límite por artículo
+
+Se establece un máximo de 10 unidades por variante en una línea del carrito.
+
+El máximo permitido será el menor valor entre:
+
+- El stock disponible.
+- 10 unidades.
+
+Ejemplos:
+
+| Stock disponible | Máximo permitido |
+|---:|---:|
+| 3 | 3 |
+| 10 | 10 |
+| 25 | 10 |
+
+Laravel debe validar esta regla. Vue puede limitar los controles de cantidad para mejorar la experiencia, pero nunca sustituye la validación del backend.
+
+### 4.6. Agregar nuevamente una variante existente
+
+Cuando se agrega una variante que ya existe en el carrito:
+
+- No crear otra línea.
+- Sumar la nueva cantidad a la cantidad existente.
+- Validar el límite de 10 unidades y el stock.
+- Rechazar la operación si se supera el máximo permitido.
+
+La restricción única en la base de datos debe respaldar esta regla.
+
+### 4.7. Precio y disponibilidad
+
+El precio siempre corresponde al precio actual de la variante.
+
+No guardar precios enviados por Vue como valores confiables.
+
+Una variante inactiva o sin stock que ya esté en el carrito debe poder mostrarse como no disponible:
+
+`disponible: false`
+
+Su artículo se conserva para que el usuario pueda eliminarlo, pero no se suma al subtotal del carrito.
+
+No permitir agregar una variante inactiva o sin stock.
+
+No permitir aumentar una cantidad por encima del stock disponible.
+
+---
+
+## 5. Funcionalidades fuera del alcance
+
+No implementar en esta etapa:
+
+- Gestión de direcciones de envío.
+- Favoritos o lista de deseos.
+- Creación de pedidos.
+- Historial de pedidos.
+- Confirmación definitiva de compras.
+- Procesamiento de pagos.
+- Integración con pasarelas de pago.
+- Integración con empresas de envío.
+- Seguimiento de pedidos.
+- Generación de boletas o facturas.
+- Descuento definitivo del inventario.
+- Reserva de stock.
+- Administración de órdenes.
+- Panel de administración de pedidos.
+
+Los favoritos ya existentes deben conservarse sin modificaciones.
+
+El checkout ya tiene una interfaz. En esta etapa se conectará al carrito para mostrar el resumen, pero no se desarrollará todavía la creación de pedidos ni el procesamiento del pago.
+
+La acción de confirmación debe respetar el siguiente comportamiento:
+
+- Si el visitante no está autenticado, enviarlo al login o registro.
+- Si ya está autenticado, no crear un pedido ni procesar un pago en esta etapa.
+- Después de autenticar al invitado, devolverlo al checkout y conservar su carrito.
+
+No implementar lógica de etapas posteriores por adelantado.
+
+---
+
+## 6. Análisis obligatorio antes de modificar
+
+Antes de escribir código, revisar el backend y frontend completos en lo relacionado con el carrito.
+
+### Backend Laravel
+
+Inspeccionar:
+
+- `routes/api.php` y las rutas relacionadas con productos y autenticación.
+- Controladores existentes.
+- Modelos de productos.
+- Modelo `User`.
+- Modelos de variantes de productos.
+- Relaciones entre productos, variantes y opciones.
+- `ProductResource` y otros API Resources existentes.
+- Form Requests.
+- Migraciones relacionadas con productos, variantes, usuarios y carrito.
+- Estructura de la base de datos.
+- Middleware de autenticación.
+- Configuración de Sanctum.
+- Convenciones existentes para respuestas JSON y códigos HTTP.
+
+Comprobar si ya existen:
+
+- Tablas `carritos` y `carrito_items`.
+- Modelos `Carrito` y `CarritoItem`.
+- Relaciones entre usuario, carrito y artículos.
+- Endpoints relacionados con el carrito.
+- Implementaciones parciales que puedan reutilizarse.
+
+No asumir que estos elementos no existen.
+
+### Frontend Vue
+
+Inspeccionar:
+
+- Store actual del carrito o bolsa de compras.
+- Composable `useShoppingBag`, si existe.
+- Servicios Axios.
+- Otros composables existentes.
+- Componentes de productos.
+- Componentes de selección de variantes.
+- Componente o vista del carrito.
+- Componentes que agregan productos a la bolsa.
+- Selector de cantidades.
+- Componente de resumen de compra.
+- Vista `CheckoutView`.
+- Estado de autenticación en Pinia.
+- Integración con el usuario autenticado.
+- Manejo existente de `localStorage`.
+- Guards y redirecciones de Vue Router.
+- Mensajes de error y estados de carga.
+
+Identificar qué funcionalidades ya funcionan y cuáles utilizan datos locales o simulados.
+
+No reemplazar el store existente sin analizar primero su estructura y responsabilidades.
+
+### Entrega del análisis
+
+Antes de comenzar las modificaciones, presentar un resumen indicando:
+
+1. Qué funcionalidades del carrito ya existen.
+2. Qué archivos y componentes se pueden reutilizar.
+3. Qué tablas y modelos existen actualmente.
+4. Qué relaciones de base de datos existen.
+5. Cómo funcionan actualmente las variantes.
+6. Cómo se implementará el carrito de invitados.
+7. Cómo se conservarán sus datos en el navegador.
+8. Cómo se sincronizará con el carrito persistente.
+9. Qué falta implementar en Laravel.
+10. Qué falta conectar en Vue.
+11. Si se necesitan nuevas migraciones.
+12. Qué cambios serán necesarios y por qué.
+
+Si hay incompatibilidades técnicas con las decisiones ya tomadas, explicarlas y presentar una solución concreta antes de modificar archivos.
+
+---
+
+## 7. Persistencia del carrito
+
+### 7.1. Carrito de invitados
+
+Utilizar el store existente del carrito para administrar los artículos del visitante.
+
+La información mínima que debe persistirse localmente es:
+
+- `variante_id`.
+- `cantidad`.
+
+No guardar credenciales, identificadores de sesión, tokens de autenticación ni información sensible en `localStorage`.
+
+No confiar en precios o totales guardados en el navegador.
+
+La información comercial necesaria para mostrar cada artículo debe recuperarse de las fuentes existentes del catálogo o de un mecanismo de consulta validado por Laravel.
+
+No inventar endpoints públicos para obtener los datos de variantes.
+
+Durante el análisis determinar cómo recuperar de forma confiable los datos actuales de los productos y variantes del carrito después de actualizar la página.
+
+Si los endpoints existentes no permiten resolver adecuadamente esta necesidad, proponer en la Parte 2 el contrato de consulta o validación necesario.
+
+La persistencia local debe conservarse mientras el usuario no complete correctamente la sincronización con su cuenta.
+
+### 7.2. Carrito autenticado
+
+La persistencia definitiva se realizará en Laravel.
+
+La estructura conceptual contempla:
+
+- Un carrito asociado al usuario.
+- Los artículos pertenecientes al carrito.
+- La referencia a una variante.
+- La cantidad de cada artículo.
+
+Los nombres de campos y las relaciones deben respetar la estructura acordada y las convenciones reales del proyecto.
+
+No guardar el precio como una fuente de verdad dentro de `carrito_items`.
+
+Obtener el usuario desde la sesión autenticada. Nunca confiar en un `user_id` enviado por Vue.
+
+### 7.3. Creación del carrito
+
+Si el usuario autenticado todavía no tiene un carrito:
+
+- Laravel debe crearlo cuando sea necesario.
+- La creación debe realizarse mediante la relación del usuario.
+- No crear varios carritos para una misma cuenta.
+- La restricción única en `user_id` debe respaldar esta regla.
+
+Considerar solicitudes simultáneas y manejar posibles conflictos de creación.
+
+### 7.4. Datos del artículo para la interfaz
+
+Los artículos deben proporcionar los campos que actualmente muestra `CartView`.
+
+Revisar la vista antes de definir el Resource y conservar los campos existentes, sin añadir ni quitar información sin justificarlo.
+
+Los campos identificados en el análisis de la interfaz son:
+
+- Nombre del producto.
+- Slug.
+- Imagen.
+- Etiqueta de variante, por ejemplo `M / Negro`.
+- Precio.
+- Precio tachado, si corresponde.
+- Cantidad.
+- Subtotal de línea.
+- Disponibilidad.
+- Stock.
+
+La respuesta también debe incluir el total del carrito y la información que actualmente necesite el resumen de compra.
+
+Cargar las relaciones mediante `with()` cuando corresponda para evitar consultas N+1.
+
+---
+
+## 8. Sincronización del carrito de invitados con la cuenta
+
+Esta es una funcionalidad central de la etapa.
+
+Cuando un invitado inicia sesión o se registra, los productos que tenía seleccionados deben conservarse e incorporarse al carrito persistente de su usuario.
+
+No se deben perder productos por el simple hecho de autenticarse.
+
+### 8.1. Momento de sincronización
+
+La sincronización debe realizarse después de que Vue haya confirmado que la sesión de Laravel está activa.
+
+No intentar sincronizar antes de completar la comprobación inicial de sesión.
+
+No ejecutar sincronizaciones duplicadas por múltiples inicializaciones del frontend.
+
+Después de una autenticación exitosa:
+
+1. Comprobar el estado autenticado.
+2. Verificar si existe un carrito local de invitado con artículos.
+3. Enviar las variantes y cantidades a Laravel.
+4. Laravel valida los artículos y sincroniza con el carrito persistente del usuario.
+5. Laravel devuelve el carrito completo y actualizado.
+6. Pinia reemplaza el estado con la respuesta real.
+7. Limpiar el carrito local del invitado solamente después de confirmar que la sincronización fue exitosa.
+
+Si el visitante no tiene artículos locales, recuperar directamente el carrito persistente de la cuenta sin realizar una sincronización innecesaria.
+
+### 8.2. Reglas de combinación
+
+Si una variante del carrito invitado ya existe en el carrito de la cuenta:
+
+- Sumar las cantidades.
+- Mantener una sola línea para esa variante.
+- Validar el stock.
+- Aplicar el límite de 10 unidades por línea.
+
+Si una variante no existe en el carrito de la cuenta:
+
+- Incorporarla si está activa y disponible.
+- Validar su cantidad y stock.
+
+No duplicar artículos.
+
+### 8.3. Errores durante la sincronización
+
+La sincronización debe evitar pérdidas de información.
+
+No limpiar el carrito local si Laravel responde con errores o la operación no se completa correctamente.
+
+Si existen conflictos por variantes inexistentes, inactivas, sin stock o cantidades superiores a los límites:
+
+- Devolver errores estructurados que permitan identificar los artículos afectados.
+- No modificar parcialmente el carrito persistente sin una política explícita y aprobada.
+- Preferir una operación transaccional y consistente.
+- Conservar los productos del invitado hasta que se resuelva el conflicto.
+
+Definir durante la Parte 2 el comportamiento concreto de conflictos y la estructura JSON de sus errores.
+
+No truncar cantidades silenciosamente ni descartar artículos sin informar.
+
+La sincronización debe ser idempotente o tener protecciones equivalentes para evitar sumar dos veces los mismos artículos cuando una petición se reintenta por un problema de red.
+
+### 8.4. Aislamiento entre cuentas
+
+Cuando un usuario cierre sesión:
+
+- Limpiar el carrito autenticado del estado en memoria.
+- No eliminar el carrito persistente de Laravel.
+- No mezclar automáticamente los datos de una cuenta con otra.
+- Mantener separados los datos temporales del invitado y los datos persistentes de cada usuario.
+
+Al iniciar sesión con otra cuenta, únicamente se recuperará el carrito de esa cuenta y los productos que correspondan al carrito temporal del visitante actual, siguiendo las reglas de sincronización.
+
+---
+
+## 9. Reglas de precios, cantidades y disponibilidad
+
+Laravel debe ser la fuente de verdad para los cálculos y validaciones comerciales.
+
+No confiar en precios, subtotales, totales, stock ni disponibilidad enviados desde Vue.
+
+### Precios
+
+- Obtener el precio actual desde la variante.
+- Obtener el precio tachado desde los campos existentes, si corresponde.
+- No persistir precios proporcionados por el cliente.
+- No aceptar un campo `precio`, `subtotal` o `total` como dato confiable.
+- Si el precio cambia, mostrar el precio actual.
+- Documentar el comportamiento elegido cuando un producto cambia de precio después de haber sido agregado.
+
+### Cantidades
+
+- Deben ser números enteros positivos.
+- No pueden superar el stock disponible.
+- No pueden superar 10 unidades por línea.
+- Al agregar una variante existente, sumar cantidades y validar el resultado.
+- Al actualizar la cantidad, establecer la nueva cantidad absoluta, no incrementarla.
+
+### Disponibilidad
+
+Distinguir las operaciones:
+
+**Consulta del carrito:**
+
+Una variante previamente agregada que ahora está inactiva o sin stock puede mostrarse con `disponible: false`, para que el usuario pueda quitarla.
+
+No debe sumar al total.
+
+**Agregar una variante:**
+
+Rechazar variantes inexistentes, inactivas o sin stock.
+
+**Actualizar cantidad:**
+
+No permitir cantidades inválidas ni superiores al stock o al límite establecido.
+
+**Eliminar una variante:**
+
+Permitir la eliminación aunque la variante esté inactiva o sin stock.
+
+### Totales
+
+Laravel debe calcular:
+
+- Subtotal por línea.
+- Total del carrito.
+- Los demás importes que requiera la interfaz existente.
+
+Los artículos no disponibles se excluyen del total.
+
+Vue no debe calcular subtotales ni totales, tampoco de forma optimista.
+
+Cada respuesta exitosa del backend debe incluir el carrito completo y actualizado.
+
+---
+
+## 10. API REST del carrito
+
+Las rutas autenticadas del carrito deben estar protegidas mediante `auth:sanctum`.
+
+Las operaciones funcionales que deben cubrirse son:
+
+- Consultar el carrito persistente.
+- Agregar una variante.
+- Actualizar la cantidad de un artículo.
+- Eliminar un artículo.
+- Vaciar el carrito.
+- Sincronizar el carrito temporal de invitado con el carrito persistente.
+
+### 10.1. Contrato propuesto para el carrito autenticado
+
+Este es el contrato funcional acordado. Se puede objetar únicamente ante una incompatibilidad real del proyecto, explicando el motivo antes de cambiarlo.
+
+| Método | Ruta | Recibe | Éxito | Errores |
+|---|---|---|---|---|
+| GET | `/api/v1/carrito` | — | 200 + carrito | 401 |
+| POST | `/api/v1/carrito/items` | `variante_id`, `cantidad` | 201 si crea línea; 200 si suma a línea existente | 401, 422 |
+| PATCH | `/api/v1/carrito/items/{id}` | `cantidad` | 200 + carrito | 401, 404, 422 |
+| DELETE | `/api/v1/carrito/items/{id}` | — | 200 + carrito | 401, 404 |
+| DELETE | `/api/v1/carrito` | — | 200 + carrito vacío | 401 |
+
+### 10.2. Sincronización de invitado
+
+Se necesita una operación autenticada para incorporar el carrito temporal al carrito persistente de la cuenta.
+
+Proponer en la Parte 2 el endpoint y el contrato definitivo, respetando las convenciones españolas acordadas.
+
+El contenido enviado debe incluir solamente la información necesaria de cada línea:
+
+- `variante_id`.
+- `cantidad`.
+
+No aceptar como fuente confiable:
+
+- `user_id`.
+- `precio`.
+- `subtotal`.
+- `total`.
+- `stock`.
+- `disponible`.
+- Otros valores comerciales calculados por el navegador.
+
+Laravel debe validar y obtener toda la información comercial desde sus propios modelos y relaciones.
+
+La operación debe devolver el carrito completo y actualizado.
+
+Debe definirse la respuesta ante conflictos de sincronización y cómo se evita la duplicación por reintentos.
+
+### 10.3. Consulta y validación del carrito invitado
+
+El carrito invitado no se persiste en MySQL.
+
+Sin embargo, el frontend necesita obtener información comercial actualizada de sus variantes para mostrar correctamente la bolsa y el checkout.
+
+Durante la Parte 1 y Parte 2 verificar si los endpoints existentes del catálogo permiten cubrir esta necesidad.
+
+Si no es posible hacerlo correctamente, proponer un mecanismo de consulta o validación de carrito invitado.
+
+No inventar rutas ni estructuras JSON sin revisar primero los endpoints y Resources existentes.
+
+Si se necesita un endpoint público de consulta, no debe modificar el carrito ni aceptar precios como fuente de verdad.
+
+### 10.4. Seguridad y propiedad de los artículos
+
+Los artículos siempre deben buscarse desde el carrito del usuario autenticado.
+
+Por ejemplo, la lógica debe partir de una relación equivalente a:
+
+`$request->user()->carrito->items()`
+
+No utilizar:
+
+`CarritoItem::find($id)`
+
+para acceder directamente a un artículo sin comprobar su pertenencia al carrito del usuario.
+
+Una referencia a un artículo de otra cuenta debe responder `404`, no `403`.
+
+Manejar correctamente el caso en que el usuario todavía no tenga un carrito creado.
+
+Utilizar relaciones Eloquent y cargas de relaciones cuando corresponda.
+
+---
+
+## 11. Integración del frontend Vue
+
+Conectar el carrito existente con Laravel y mantener el soporte temporal de invitados.
+
+No crear un segundo carrito independiente si ya existe un store funcional.
+
+### 11.1. Store y composables
+
+Inspeccionar el store existente y `useShoppingBag`, si existe.
+
+El objetivo es conservar la implementación y modificar únicamente lo necesario para soportar:
+
+- Carrito temporal de invitado.
+- Carrito persistente de usuario.
+- Carga desde Laravel.
+- Sincronización después de la autenticación.
+- Gestión de errores.
+- Limpieza del estado al cerrar sesión.
+
+Si `useShoppingBag` también administra favoritos:
+
+- Modificar únicamente la parte relacionada con el carrito.
+- Conservar favoritos exactamente como funcionan.
+- No convertir los favoritos en parte del alcance de esta etapa.
+- No introducir fuentes de verdad duplicadas.
+
+### 11.2. Carrito de invitados
+
+Para los invitados:
+
+- Guardar `variante_id` y `cantidad` en la persistencia local.
+- Mantener el estado reactivo en Pinia.
+- Recuperar los artículos después de actualizar la página.
+- Permitir agregar, actualizar y eliminar productos.
+- No exigir autenticación para las operaciones de la bolsa.
+
+No guardar credenciales, tokens ni datos de sesión en `localStorage`.
+
+No utilizar precios guardados en `localStorage` como valores definitivos.
+
+Recuperar la información comercial actualizada desde las fuentes existentes del catálogo o el mecanismo de consulta que se apruebe en la Parte 2.
+
+### 11.3. Carrito autenticado
+
+Para los usuarios autenticados:
+
+- Laravel es la fuente de verdad.
+- Obtener el carrito mediante Axios.
+- Reemplazar el estado de Pinia con las respuestas completas de Laravel.
+- No calcular subtotales ni totales en Vue.
+- No guardar una copia persistente independiente del carrito autenticado en `localStorage`.
+
+No mantener dos carritos autenticados simultáneos en fuentes diferentes.
+
+### 11.4. Cada operación devuelve el carrito completo
+
+Las operaciones del backend devuelven el carrito completo y actualizado.
+
+Después de cada respuesta exitosa:
+
+- Reemplazar el estado correspondiente en Pinia.
+- No limitarse a modificar una propiedad local sin actualizar el resto de la información comercial.
+- No duplicar cálculos en el frontend.
+- Evitar estados desincronizados entre la bolsa, header y checkout.
+
+### 11.5. Estados de carga y errores
+
+Gestionar claramente:
+
+- Cargando carrito.
+- Agregando artículo.
+- Actualizando cantidad.
+- Eliminando artículo.
+- Sincronizando carrito.
+- Error de validación.
+- Error de disponibilidad.
+- Error de conectividad.
+- Sesión no autenticada.
+
+No utilizar datos simulados para aparentar que la integración funciona.
+
+No limpiar el carrito de invitado ante un error de red.
+
+No limpiar todo el estado del usuario ante cualquier respuesta HTTP 401 indiscriminadamente.
+
+---
+
+## 12. Flujo de autenticación y checkout
+
+La experiencia de compra debe permitir que los visitantes preparen su bolsa sin registrarse.
+
+### 12.1. Navegación como invitado
+
+Un invitado puede:
+
+- Navegar por el catálogo.
+- Entrar a los detalles.
+- Seleccionar variantes.
+- Agregar productos.
+- Consultar la bolsa.
+- Modificar cantidades.
+- Eliminar productos.
+- Acceder al checkout.
+- Consultar el resumen de su compra.
+
+No redirigir al login al presionar «Agregar a la bolsa».
+
+No proteger la vista del carrito ni el acceso al checkout exclusivamente por autenticación.
+
+### 12.2. Solicitar autenticación al confirmar
+
+Al intentar confirmar la compra:
+
+- Comprobar si existe una sesión autenticada.
+- Si es invitado, redirigir al login o registro.
+- Utilizar el mecanismo de `redirect` existente para regresar al checkout.
+- No perder los artículos ni las cantidades seleccionadas.
+- No borrar el carrito local durante la redirección.
+
+No exigir autenticación antes de que el usuario llegue al checkout.
+
+### 12.3. Después del login o registro
+
+Una vez autenticado:
+
+1. Esperar a que termine la comprobación de sesión.
+2. Detectar el carrito temporal del invitado.
+3. Sincronizarlo con el carrito persistente mediante Laravel.
+4. Recuperar la respuesta completa del carrito.
+5. Actualizar Pinia.
+6. Eliminar el carrito temporal únicamente tras una sincronización exitosa.
+7. Volver a la ruta indicada por `redirect`.
+
+No ejecutar dos veces la sincronización.
+
+Si la sincronización falla, conservar los datos del invitado y mostrar el problema.
+
+### 12.4. Inicio de la aplicación
+
+Durante la comprobación inicial de sesión:
+
+- No consultar el carrito autenticado hasta saber si existe una sesión.
+- Si el usuario está autenticado, recuperar su carrito y sincronizar el carrito de invitado si existe.
+- Si no está autenticado, cargar el carrito temporal.
+- Evitar llamadas duplicadas al iniciar la aplicación.
+
+Respetar el flujo de inicialización existente del store de autenticación y los guards de Vue Router.
+
+### 12.5. Logout
+
+Al cerrar sesión:
+
+- Limpiar el carrito autenticado de la memoria de Pinia.
+- No eliminar el carrito persistente de Laravel.
+- No eliminar datos persistidos en la base de datos.
+- No mostrar los productos de una cuenta anterior al siguiente usuario.
+- Mantener separados los datos del carrito de invitado y los datos de cada cuenta.
+
+Si una sesión expira o se confirma que el usuario ya no está autenticado, aplicar el mismo aislamiento de estado.
+
+---
+
+## 13. Reglas de servicios Axios
+
+Aprovechar el servicio HTTP existente.
+
+No crear nuevas instancias de Axios si el proyecto ya tiene una instancia configurada.
+
+Respetar:
+
+- `withCredentials`.
+- `withXSRFToken`, según la configuración existente.
+- Cookies de sesión.
+- Cabeceras configuradas.
+- Manejo de errores existente.
+- Prefijo de API actual.
+
+No introducir Bearer tokens ni JWT.
+
+No guardar tokens de autenticación o identificadores de sesión en `localStorage` o `sessionStorage`.
+
+Las solicitudes autenticadas deben utilizar el mecanismo de sesión de Sanctum.
+
+Las operaciones públicas necesarias para consultar información comercial del carrito invitado deben mantenerse separadas de las operaciones que modifican el carrito persistente.
+
+---
+
+## 14. Manejo de errores y seguridad
+
+La integración debe contemplar, como mínimo:
+
+- Usuario no autenticado al utilizar una operación privada: HTTP 401.
+- Producto o variante inexistente.
+- Variante inactiva.
+- Variante sin stock.
+- Cantidad inválida.
+- Cantidad superior al stock.
+- Cantidad superior a 10 por línea.
+- Artículo inexistente en el carrito.
+- Artículo perteneciente a otra cuenta.
+- Errores de validación: HTTP 422.
+- Errores inesperados: HTTP 500.
+- Conflictos de sincronización del carrito.
+- Fallos de red durante la sincronización.
+
+Verificar especialmente:
+
+- Un usuario no puede consultar el carrito de otro.
+- Un usuario no puede modificar artículos de otro carrito.
+- No se puede alterar el precio desde Vue.
+- No se puede alterar el propietario del carrito desde Vue.
+- No se pueden agregar variantes inexistentes.
+- No se pueden agregar variantes inactivas o sin stock.
+- No se aceptan cantidades iguales o inferiores a cero.
+- No se superan las restricciones de stock y el límite de 10 unidades.
+- No se generan artículos duplicados accidentalmente.
+- Las operaciones de sincronización mantienen la consistencia de la base de datos.
+- Un error de sincronización no provoca la pérdida del carrito de invitado.
+- No se mezclan datos entre cuentas diferentes.
+
+Utilizar transacciones cuando una operación afecte varias escrituras.
+
+Si se producen solicitudes simultáneas que puedan superar los límites de stock o crear líneas duplicadas, evaluar el uso de bloqueos y restricciones de base de datos.
+
+No implementar soluciones complejas sin una necesidad real.
+
+---
+
+## 15. Pruebas y verificaciones
+
+Antes de modificar código, ejecutar las pruebas existentes:
+
+`php artisan test`
+
+Registrar el resultado inicial y distinguir errores preexistentes de los errores introducidos durante esta etapa.
+
+### 15.1. Backend
+
+Probar:
+
+1. Un usuario autenticado puede consultar su carrito.
+2. Un usuario sin sesión no puede consultar el carrito persistente.
+3. Se puede agregar una variante válida.
+4. Se puede incrementar una variante existente sin duplicar la línea.
+5. Enviar `precio` o `user_id` en el cuerpo no altera los valores del servidor.
+6. Se rechazan variantes inexistentes.
+7. Se rechazan variantes inactivas o sin stock al agregar.
+8. Se rechazan cantidades inválidas.
+9. Se rechazan cantidades mayores al stock.
+10. Se rechazan cantidades mayores al límite de 10.
+11. Se actualizan las cantidades correctamente.
+12. Se elimina un artículo correctamente.
+13. Se puede eliminar una variante no disponible.
+14. Se puede vaciar el carrito.
+15. Los precios y totales se calculan en Laravel.
+16. Los artículos no disponibles no suman al total.
+17. Un usuario no puede modificar el carrito de otro.
+18. Un artículo de otro usuario devuelve 404 en PATCH y DELETE.
+19. La consulta de un usuario sin carrito crea o recupera correctamente su carrito.
+20. Las restricciones únicas impiden duplicados.
+
+### 15.2. Sincronización
+
+Probar:
+
+1. La sincronización incorpora correctamente variantes del invitado.
+2. Las variantes repetidas suman cantidades.
+3. Se mantiene una sola línea por variante.
+4. Se respetan stock y límite de 10 unidades.
+5. Se rechazan variantes inválidas o no disponibles.
+6. Si existe un conflicto, se conserva el carrito de invitado.
+7. Un fallo no deja el carrito persistente en un estado parcialmente modificado.
+8. Un reintento no suma dos veces los mismos artículos.
+9. Se devuelve el carrito completo después de una sincronización exitosa.
+
+### 15.3. Frontend
+
+Probar:
+
+1. Un invitado puede agregar productos sin iniciar sesión.
+2. El carrito de invitado se conserva al actualizar la página.
+3. El carrito de invitado se conserva al cerrar y volver a abrir el navegador.
+4. Se pueden cambiar cantidades.
+5. Se pueden eliminar artículos.
+6. Se puede vaciar la bolsa.
+7. El checkout muestra los artículos seleccionados.
+8. Los precios y totales corresponden a información actualizada del backend.
+9. Un invitado que intenta confirmar es redirigido al login.
+10. El parámetro `redirect` permite regresar al checkout.
+11. Después del login se carga el carrito de la cuenta y se sincronizan los artículos del invitado.
+12. La sincronización se ejecuta una sola vez.
+13. El almacenamiento local se limpia únicamente después de una sincronización exitosa.
+14. Si la sincronización falla, los artículos del invitado se conservan.
+15. El indicador de la bolsa refleja el estado correcto.
+16. Al cerrar sesión no se muestran datos de la cuenta anterior.
+17. Al iniciar sesión con otra cuenta se carga el carrito correspondiente.
+18. Los favoritos siguen funcionando exactamente como antes.
+
+### 15.4. Verificación de navegador
+
+No considerar suficiente que las pruebas automatizadas pasen.
+
+Verificar también:
+
+- Cookies de Sanctum.
+- Persistencia de sesión.
+- Peticiones Axios.
+- Respuestas reales de la API.
+- Comportamiento del carrito al actualizar la página.
+- Comportamiento de invitados.
+- Redirección al login desde checkout.
+- Conservación del carrito después del login.
+- Sincronización con una cuenta que ya tiene artículos.
+- Logout y cambio de cuenta.
+- Ausencia de datos pertenecientes a otro usuario.
+
+Después de implementar, ejecutar nuevamente:
+
+`php artisan test`
+
+Ejecutar también las verificaciones de compilación y pruebas del frontend que existan en el proyecto.
+
+Si el frontend no dispone de un ejecutor de pruebas, informarlo y realizar verificaciones manuales. Instalar un ejecutor nuevo requiere una justificación técnica previa.
+
+No declarar terminada la etapa si hay errores importantes sin identificar.
+
+---
+
+## 16. Forma de trabajo obligatoria
+
+Dividir la implementación en partes pequeñas.
+
+Seguir este orden:
+
+### Parte 1: análisis
+
+Revisar el backend, frontend, base de datos, catálogo, variantes, store y checkout.
+
+Presentar hallazgos y propuesta de implementación.
+
+No modificar código todavía.
+
+### Parte 2: diseño de persistencia y contrato API
+
+Definir, basándose en el proyecto existente:
+
+- Tablas.
+- Columnas.
+- Modelos.
+- Relaciones.
+- Restricciones únicas.
+- Contrato de endpoints.
+- Estructura JSON.
+- Validaciones.
+- Estrategia de persistencia del invitado.
+- Estrategia de consulta de precios y datos comerciales del invitado.
+- Estrategia de sincronización.
+- Manejo de conflictos.
+- Integración con autenticación y checkout.
+
+Explicar las modificaciones de base de datos necesarias antes de ejecutarlas.
+
+**Al terminar la Parte 1 y la Parte 2, DETENERSE y esperar mi aprobación explícita.**
+
+No comenzar a implementar migraciones, modelos, controladores ni stores sin esa aprobación.
+
+### Parte 3: backend
+
+Después de la aprobación:
+
+1. Crear las migraciones necesarias.
+2. Implementar modelos y relaciones.
+3. Implementar validaciones.
+4. Implementar controladores.
+5. Implementar rutas.
+6. Implementar API Resources.
+7. Implementar sincronización.
+8. Implementar pruebas.
+
+Verificar cada operación antes de continuar.
+
+### Parte 4: frontend
+
+Implementar progresivamente:
+
+1. Adaptar el store existente.
+2. Persistir el carrito temporal del invitado.
+3. Recuperar información comercial actualizada.
+4. Conectar operaciones autenticadas mediante Axios.
+5. Implementar sincronización.
+6. Conectar la vista existente de la bolsa.
+7. Conectar el resumen del checkout.
+8. Implementar la redirección al login o registro al confirmar.
+9. Recuperar el checkout después de la autenticación.
+10. Verificar logout y cambio de cuenta.
+
+No reemplazar implementaciones completas cuando basten cambios puntuales.
+
+### Parte 5: pruebas integrales
+
+Probar el funcionamiento entre Laravel y Vue, incluyendo:
+
+- Invitados.
+- Usuarios autenticados.
+- Persistencia local.
+- Persistencia en MySQL.
+- Sincronización.
+- Sesiones de Sanctum.
+- Redirecciones.
+- Seguridad entre cuentas.
+
+Corregir los problemas encontrados sin realizar refactorizaciones ajenas al alcance.
+
+### Parte 6: revisión final
+
+Comprobar que:
+
+- El catálogo sigue funcionando.
+- Los detalles de productos siguen funcionando.
+- El login y logout siguen funcionando.
+- El perfil sigue funcionando.
+- Los invitados pueden utilizar la bolsa.
+- El carrito de invitado persiste.
+- El checkout conserva los productos.
+- La autenticación se exige al confirmar.
+- La sincronización funciona correctamente.
+- Los usuarios autenticados recuperan su carrito persistente.
+- Los favoritos no se han alterado.
+- No se han implementado pedidos ni pagos.
+- No se han introducido regresiones.
+
+---
+
+## 17. Criterios para considerar terminada la etapa
+
+La Etapa 3 estará completada únicamente cuando:
+
+- Los invitados puedan agregar y gestionar productos.
+- El carrito de invitado se conserve en el navegador.
+- Los usuarios autenticados tengan un carrito persistente en Laravel.
+- Cada usuario tenga acceso exclusivamente a su propio carrito.
+- Las operaciones principales estén implementadas.
+- Las variantes se validen correctamente.
+- Los precios e importes provengan de información confiable del backend.
+- Vue esté conectado mediante Axios.
+- Pinia mantenga un estado coherente.
+- La interfaz existente funcione con datos reales.
+- El checkout permita revisar el carrito como invitado.
+- Se solicite autenticación al intentar confirmar la compra.
+- El carrito del invitado se sincronice después de iniciar sesión o registrarse.
+- Los errores de sincronización no provoquen pérdida de productos.
+- El logout no elimine el carrito persistente.
+- Los cambios de cuenta no mezclen datos.
+- Las pruebas relevantes estén ejecutadas.
+- No existan errores importantes pendientes.
+
+No declarar la etapa como completada si alguna de estas condiciones todavía no se cumple.
+
+---
+
+## 18. Informe final obligatorio
+
+Al terminar, entregar un informe que indique:
 
 1. Archivos revisados.
-2. Archivos modificados.
-3. Rutas y endpoints implementados.
-4. Dependencias de autenticación encontradas y decisiones tomadas sobre ellas.
-5. Problemas encontrados y soluciones implementadas.
-6. Pruebas ejecutadas y sus resultados.
-7. Tareas pendientes, si las hubiera.
+2. Archivos creados.
+3. Archivos modificados.
+4. Tablas y relaciones implementadas o reutilizadas.
+5. Endpoints implementados.
+6. Funcionamiento del carrito de invitados.
+7. Funcionamiento del carrito autenticado.
+8. Estrategia de sincronización.
+9. Integración realizada en Vue.
+10. Validaciones y medidas de seguridad.
+11. Pruebas realizadas y resultados.
+12. Problemas encontrados y soluciones.
+13. Funcionalidades pendientes.
+14. Confirmación de si la etapa está completamente verificada.
 
-No declarar la etapa terminada si existen funcionalidades importantes sin verificar.
+No implementar funcionalidades de etapas posteriores.
 
-## 10. Principio de desarrollo
-
-El objetivo no es crear la implementación más compleja ni utilizar patrones innecesarios.
-
-El objetivo es construir una aplicación bien organizada, con código claro, sencillo, legible y fácil de mantener.
-
-**No comenzar ninguna otra etapa hasta que la autenticación y el perfil hayan sido completados y verificados.**
+**La prioridad es completar correctamente el carrito de invitados y el carrito persistente con una implementación sencilla, segura, mantenible y coherente con la arquitectura existente.**

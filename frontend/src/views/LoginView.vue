@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AccountAccessLayout from '../components/account/AccountAccessLayout.vue'
 import { useAuthStore } from '../stores/auth'
+import { useShoppingBag } from '../composables/useShoppingBag'
 import { validateEmail } from '../utils/accountValidation'
 
 const route = useRoute()
@@ -26,6 +27,7 @@ async function submit() {
 
   try {
     await authStore.login(form.value)
+    await useShoppingBag().initialize(true).catch(() => {})
     const redirect = safeInternalRedirect(route.query.redirect)
     await router.replace(redirect ?? { name: 'account-home' })
   } catch (error) {

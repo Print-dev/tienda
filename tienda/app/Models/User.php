@@ -77,6 +77,11 @@ class User extends Authenticatable
     {
         return $this->hasOne(Vendedor::class);
     }
+
+    public function carrito(): HasOne
+    {
+        return $this->hasOne(Carrito::class, 'usuario_id');
+    }
     
     
 }

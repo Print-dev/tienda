@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CarritoController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProductoController;
 use Illuminate\Support\Facades\Route;
@@ -26,5 +27,18 @@ Route::prefix('v1')->group(function () {
     Route::get('productos/{slug}/related', [ProductoController::class, 'related']);
     Route::get('categorias/', [CategoriaController::class, 'index']);
     Route::get('categorias/', [CategoriaController::class, 'index']);
+
+    // Consulta sin persistencia para mostrar variantes del carrito de invitado.
+    Route::post('carrito/consultar', [CarritoController::class, 'inspectGuest']);
+
+    // Carrito persistente de la cuenta.
+    Route::prefix('carrito')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [CarritoController::class, 'show']);
+        Route::post('/items', [CarritoController::class, 'store']);
+        Route::patch('/items/{id}', [CarritoController::class, 'update']);
+        Route::delete('/items/{id}', [CarritoController::class, 'destroy']);
+        Route::delete('/', [CarritoController::class, 'clear']);
+        Route::post('/sincronizar', [CarritoController::class, 'synchronize']);
+    });
     
 });

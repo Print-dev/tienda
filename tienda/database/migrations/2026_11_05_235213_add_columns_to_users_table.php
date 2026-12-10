@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             $table->integer('numerocel')->after('email')->nullable();
             $table->string('tipodocumento')->after('numerocel')->nullable();
-            $table->integer('numdocumento')->after('tipodocumento')->nullable();
+            $table->string('numdocumento',11)->after('tipodocumento')->nullable();
             $table->string('rol')->after('numdocumento')->nullable();
             $table->string('estado')->after('rol')->default('activo');            
         });

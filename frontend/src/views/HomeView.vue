@@ -15,7 +15,7 @@ const router = useRouter()
 const appStore = useAppStore()
 const { productos, categorias, storeIdentity, formatPrice } = appStore
 
-const { lines, favorites, itemCount, subtotal, remove, toggleFavorite, productForLine } = useShoppingBag()
+const { lines, favorites, itemCount, subtotal, remove, toggleFavorite, productForLine, syncRetryPending } = useShoppingBag()
 
 appStore.categorias.fetchCategories()
 onMounted(() => appStore.productos.fetchProductsRecomendados()) // es lo que aparece en recomendados de homeView
@@ -94,6 +94,14 @@ function subscribe() {
   newsletterEmail.value = ''
 }
 
+async function removeCartLine(line) {
+  try {
+    await remove(line)
+  } catch {
+    notify('No se pudo quitar el producto de tu bolsa.')
+  }
+}
+
 console.log("productos -> ", visibleProducts);
 </script>
 
@@ -115,10 +123,10 @@ console.log("productos -> ", visibleProducts);
         </div>
         <p v-if="!lines.length" class="cart-empty">Todavía no has agregado prendas.<br />Hay algo para cada día.</p>
         <div v-else class="cart-lines">
-          <div v-for="line in lines" :key="`${line.id}-${line.sku}`" class="cart-line">
+          <div v-for="line in lines" :key="line.variantId" class="cart-line">
             <img :src="productForLine(line).image" :alt="productForLine(line).imageAlt" />
-            <div class="cart-line-copy"><strong>{{ line.name }}</strong><span>{{ line.color }} · {{ line.sku }}</span><span>{{ line.quantity }} × {{ formatPrice(line.price) }}</span></div>
-            <button class="plain-icon remove-line" type="button" :aria-label="`Quitar ${line.name}`" @click="remove(line.id, line.sku)">×</button>
+            <div class="cart-line-copy"><strong>{{ line.name }}</strong><span>{{ line.label }} · {{ line.sku }}</span><span>{{ line.quantity }} × {{ formatPrice(line.price) }}</span></div>
+            <button class="plain-icon remove-line" type="button" :disabled="syncRetryPending" :aria-label="`Quitar ${line.name}`" @click="removeCartLine(line)">×</button>
           </div>
           <div class="cart-subtotal"><span>Subtotal</span><strong>{{ formatPrice(subtotal) }}</strong></div>
         </div>

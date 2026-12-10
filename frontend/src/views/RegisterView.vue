@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AccountAccessLayout from '../components/account/AccountAccessLayout.vue'
 import { useAuthStore } from '../stores/auth'
+import { useShoppingBag } from '../composables/useShoppingBag'
 import { passwordStrength, validateRegistration } from '../utils/accountValidation'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const form = ref({ firstName: '', lastName: '', email: '', documentType: 'DNI', documentNumber: '', phone: '', password: '', passwordConfirmation: '', acceptTerms: false })
 const errors = ref({})
@@ -32,7 +34,8 @@ async function submit() {
       password_confirmation: form.value.passwordConfirmation,
       acceptTerms: form.value.acceptTerms,
     })
-    await router.replace({ name: 'account-home' })
+    await useShoppingBag().initialize(true).catch(() => {})
+    await router.replace(safeInternalRedirect(route.query.redirect) ?? { name: 'account-home' })
   } catch (error) {
     const responseErrors = error.response?.data?.errors ?? {}
     errors.value = {
@@ -50,6 +53,19 @@ async function submit() {
       : error.response?.data?.message || 'No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.'
   } finally {
     loading.value = false
+  }
+}
+
+function safeInternalRedirect(value) {
+  if (typeof value !== 'string') return null
+  try {
+    const target = new URL(value, window.location.origin)
+    if (target.origin !== window.location.origin) return null
+    const path = `${target.pathname}${target.search}${target.hash}`
+    const resolved = router.resolve(path)
+    return resolved.matched.length && !resolved.meta.guestOnly ? path : null
+  } catch {
+    return null
   }
 }
 </script>
