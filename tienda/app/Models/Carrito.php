@@ -19,9 +19,4 @@ class Carrito extends Model
     {
         return $this->hasMany(CarritoItem::class, 'carrito_id');
     }
-
-    public function sincronizaciones(): HasMany
-    {
-        return $this->hasMany(CarritoSincronizacion::class, 'carrito_id');
-    }
 }

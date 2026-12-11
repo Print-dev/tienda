@@ -8,7 +8,7 @@ import { useAppStore } from '../stores/store.js'
 const router = useRouter()
 const { formatPrice, storeIdentity } = useAppStore()
 const bag = useShoppingBag()
-const { lines, favorites, itemCount, subtotal, summary, loading, syncing, syncRetryPending, error, updateQuantity, remove, productForLine } = bag
+const { lines, favorites, itemCount, subtotal, summary, loading, syncing, syncRetryPending, error, notice, updateQuantity, remove, productForLine } = bag
 const operationError = ref('')
 const brandMark = computed(() => storeIdentity.mark || `${storeIdentity.name.charAt(0).toLocaleLowerCase('es')}.`)
 const discounts = computed(() => Number(summary.value.descuento) || 0)
@@ -75,6 +75,7 @@ function variantLabel(line) {
 
       <p v-if="loading" class="checkout-global-error" role="status">Actualizando tu bolsa…</p>
       <p v-if="error || operationError" class="checkout-global-error" role="alert">{{ operationError || error }}</p>
+      <p v-if="notice" class="checkout-global-error" role="status">{{ notice }}</p>
       <p v-if="syncing" class="checkout-global-error" role="status">Sincronizando tu bolsa con tu cuenta…</p>
 
       <div v-if="lines.length" class="cart-layout">

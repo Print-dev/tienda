@@ -4,7 +4,6 @@ import { useAuthStore } from '../stores/auth'
 
 const CART_KEY = 'noma-cart'
 const LEGACY_CART_KEY = 'noma-demo-cart'
-const SYNC_KEY = 'noma-cart-sync'
 const FAVORITES_KEY = 'noma-demo-favorites'
 const MAX_GUEST_FAVORITES = 100
 
@@ -58,6 +57,7 @@ const syncing = ref(false)
 const guestCart = ref(true)
 const syncRetryPending = ref(false)
 const error = ref('')
+const notice = ref('')
 const itemCount = computed(() => Number(summary.value.cantidad_items) || 0)
 const subtotal = computed(() => Number(summary.value.subtotal) || 0)
 let initializedMode = null
@@ -112,7 +112,7 @@ function clearGuestStorage() {
   guestItems.value = []
   persistGuest()
   try {
-    localStorage.removeItem(SYNC_KEY)
+    localStorage.removeItem('noma-cart-sync')
     localStorage.removeItem(LEGACY_CART_KEY)
   } catch {
     // El estado reactivo sigue actualizado.
@@ -251,9 +251,11 @@ async function migrateLegacyGuestCart() {
 async function loadAccountCart() {
   loading.value = true
   error.value = ''
+  notice.value = ''
   try {
     const { data } = await api.get('/carrito')
     replaceCart(data.data)
+    notice.value = cartAdjustmentNotice(data.ajustes)
     guestCart.value = false
   } catch (err) {
     if (err.response?.status === 401) await handleCartUnauthorized()
@@ -283,39 +285,33 @@ async function accountRequest(request) {
   }
 }
 
-function createSyncKey() {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
+function cartAdjustmentNotice(excedidos = [], ajustes = []) {
+  const count = (excedidos?.length ?? 0) + (ajustes?.length ?? 0)
+  if (!count) return ''
+  return `${count} ${count === 1 ? 'producto se ajustó' : 'productos se ajustaron'} por disponibilidad o stock.`
 }
 
 async function synchronizeGuestCart() {
   if (!guestItems.value.length) return loadAccountCart()
 
-  let pending = readSaved(SYNC_KEY, null)
-  if (!pending || !Array.isArray(pending.items)) {
-    pending = { clave: createSyncKey(), items: guestItems.value.map((line) => ({ ...line })) }
-    persist(SYNC_KEY, pending)
-  }
-
   syncing.value = true
   error.value = ''
+  notice.value = ''
   try {
-    const { data } = await api.post('/carrito/sincronizar', pending)
+    const { data } = await api.post('/carrito/sincronizar', {
+      items: guestItems.value.map((line) => ({ ...line })),
+    })
     replaceCart(data.data)
+    notice.value = cartAdjustmentNotice(data.excedidos)
     guestCart.value = false
     syncRetryPending.value = false
     clearGuestStorage()
   } catch (err) {
     if (err.response?.status === 401) await handleCartUnauthorized()
-    if (err.response?.status === 422 || err.response?.status === 401) {
-      guestCart.value = true
-      syncRetryPending.value = false
-      try { localStorage.removeItem(SYNC_KEY) } catch { /* La siguiente carga generará otra clave. */ }
-    } else {
-      syncRetryPending.value = true
-    }
-    error.value = err.response?.status === 422
-      ? 'Algunos productos o cantidades cambiaron. Ajusta tu bolsa antes de continuar.'
-      : 'No se pudo sincronizar tu bolsa. Conservamos los productos para volver a intentarlo.'
+    guestCart.value = true
+    syncRetryPending.value = err.response?.status !== 401
+    initializedMode = 'account'
+    error.value = 'No se pudo sincronizar la bolsa. Conservamos los productos para volver a intentarlo al iniciar sesión.'
     throw err
   } finally {
     syncing.value = false
@@ -410,6 +406,9 @@ async function clear() {
 function clearAuthenticatedCart() {
   lines.value = []
   summary.value = { cantidad_items: 0, subtotal: 0, descuento: 0, subtotal_anterior: 0, total: 0 }
+  error.value = ''
+  notice.value = ''
+  syncRetryPending.value = false
   initializedMode = null
 }
 
@@ -490,6 +489,7 @@ export function useShoppingBag() {
     guestCart,
     syncRetryPending,
     error,
+    notice,
     initialize,
     initializeFavorites,
     add,

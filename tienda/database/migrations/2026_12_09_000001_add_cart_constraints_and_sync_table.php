@@ -24,19 +24,10 @@ return new class extends Migration
             $table->unique('usuario_id', 'carritos_usuario_id_unique');
         });
 
-        Schema::create('carrito_sincronizaciones', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('carrito_id')->constrained('carritos')->cascadeOnDelete();
-            $table->uuid('clave');
-            $table->char('payload_hash', 64);
-            $table->timestamps();
-            $table->unique(['carrito_id', 'clave'], 'carrito_sync_key_unique');
-        });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('carrito_sincronizaciones');
         Schema::table('carritos', function (Blueprint $table) {
             $table->dropUnique('carritos_usuario_id_unique');
         });

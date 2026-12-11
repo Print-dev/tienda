@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('direcciones', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('vendedor_id')->constrained('vendedores')->onDelete('cascade');
+            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
             $table->string('label',50)->nullable();
             $table->string('nombre_destinatario', 150);
             $table->string('telefono', 30);

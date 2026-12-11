@@ -2,7 +2,6 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 beforeEach(function () {
     $now = now();
@@ -153,7 +152,6 @@ it('keeps unavailable guest lines visible and excludes them from totals', functi
         'created_at' => $now,
         'updated_at' => $now,
     ]);
-
     $this->postJson('/api/v1/carrito/consultar', [
         'items' => [['variante_id' => $agotadaId, 'cantidad' => 1]],
     ])->assertOk()
@@ -166,28 +164,93 @@ it('keeps unavailable guest lines visible and excludes them from totals', functi
         ->assertUnprocessable();
 });
 
-it('synchronizes guest quantities once for an idempotency key and rejects overstock atomically', function () {
-    $this->actingAs($this->usuario, 'web');
-    $clave = (string) Str::uuid();
-    $payload = [
-        'clave' => $clave,
-        'items' => [['variante_id' => $this->varianteId, 'cantidad' => 2]],
-    ];
+it('synchronizes guest items without a key, caps quantities, and continues past unavailable variants', function () {
+    $now = now();
+    $productoId = DB::table('producto_variantes')->where('id', $this->varianteId)->value('producto_id');
+    $otraVarianteId = DB::table('producto_variantes')->insertGetId([
+        'producto_id' => $productoId,
+        'sku' => 'POLO-CARRITO-SYNC-OTRO',
+        'precio_vigente' => 40,
+        'precio_adquirido' => 20,
+        'stock' => 3,
+        'is_default' => false,
+        'estado' => 'activo',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $agotadaId = DB::table('producto_variantes')->insertGetId([
+        'producto_id' => $productoId,
+        'sku' => 'POLO-CARRITO-SYNC-AGOTADO',
+        'precio_vigente' => 40,
+        'precio_adquirido' => 20,
+        'stock' => 0,
+        'is_default' => false,
+        'estado' => 'activo',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $inactivaId = DB::table('producto_variantes')->insertGetId([
+        'producto_id' => $productoId,
+        'sku' => 'POLO-CARRITO-SYNC-INACTIVO',
+        'precio_vigente' => 40,
+        'precio_adquirido' => 20,
+        'stock' => 3,
+        'is_default' => false,
+        'estado' => 'inactivo',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $productoInactivoId = DB::table('productos')->insertGetId([
+        'vendedor_id' => DB::table('productos')->where('id', $productoId)->value('vendedor_id'),
+        'categoria_id' => DB::table('productos')->where('id', $productoId)->value('categoria_id'),
+        'marca_id' => DB::table('productos')->where('id', $productoId)->value('marca_id'),
+        'nombre' => 'Producto inactivo',
+        'slug' => 'producto-inactivo-carrito',
+        'descripcion' => 'Producto inactivo para prueba',
+        'estado' => 'inactivo',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $varianteProductoInactivoId = DB::table('producto_variantes')->insertGetId([
+        'producto_id' => $productoInactivoId,
+        'sku' => 'PRODUCTO-INACTIVO-CARRITO-01',
+        'precio_vigente' => 40,
+        'precio_adquirido' => 20,
+        'stock' => 3,
+        'is_default' => true,
+        'estado' => 'activo',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
 
-    $this->postJson('/api/v1/carrito/sincronizar', $payload)
-        ->assertOk()->assertJsonPath('data.items.0.cantidad', 2);
-    $this->postJson('/api/v1/carrito/sincronizar', $payload)
-        ->assertOk()->assertJsonPath('data.items.0.cantidad', 2);
+    $this->actingAs($this->usuario, 'web');
+    $this->postJson('/api/v1/carrito/items', ['variante_id' => $this->varianteId, 'cantidad' => 2])->assertCreated();
 
     $this->postJson('/api/v1/carrito/sincronizar', [
-        'clave' => (string) Str::uuid(),
-        'items' => [['variante_id' => $this->varianteId, 'cantidad' => 3]],
-    ])->assertUnprocessable();
+        'items' => [
+            ['variante_id' => $this->varianteId, 'cantidad' => 3],
+            ['variante_id' => $otraVarianteId, 'cantidad' => 2],
+            ['variante_id' => $agotadaId, 'cantidad' => 1],
+            ['variante_id' => $inactivaId, 'cantidad' => 1],
+            ['variante_id' => $varianteProductoInactivoId, 'cantidad' => 1],
+            ['variante_id' => 999999, 'cantidad' => 1],
+        ],
+    ])->assertOk()
+        ->assertJsonPath('data.items.0.cantidad', 4)
+        ->assertJsonPath('data.items.1.cantidad', 2)
+        ->assertJsonCount(5, 'excedidos')
+        ->assertJsonPath('excedidos.0.cantidad_solicitada', 5)
+        ->assertJsonPath('excedidos.0.cantidad_aplicada', 4)
+        ->assertJsonPath('excedidos.0.maximo_permitido', 4)
+        ->assertJsonPath('excedidos.1.motivo', 'no_disponible')
+        ->assertJsonPath('excedidos.2.motivo', 'no_disponible')
+        ->assertJsonPath('excedidos.3.motivo', 'no_disponible')
+        ->assertJsonPath('excedidos.4.motivo', 'no_disponible');
 
-    expect(DB::table('carrito_items')->value('cantidad'))->toBe(2);
+    expect(DB::table('carrito_items')->count())->toBe(2);
 });
 
-it('does not partially apply guest synchronization when a later variant conflicts', function () {
+it('removes unavailable saved lines and reduces quantities to current stock on cart read', function () {
     $now = now();
     $productoId = DB::table('producto_variantes')->where('id', $this->varianteId)->value('producto_id');
     $agotadaId = DB::table('producto_variantes')->insertGetId([
@@ -202,17 +265,26 @@ it('does not partially apply guest synchronization when a later variant conflict
         'updated_at' => $now,
     ]);
 
-    $this->actingAs($this->usuario, 'web')
-        ->postJson('/api/v1/carrito/sincronizar', [
-            'clave' => (string) Str::uuid(),
-            'items' => [
-                ['variante_id' => $this->varianteId, 'cantidad' => 1],
-                ['variante_id' => $agotadaId, 'cantidad' => 1],
-            ],
-        ])
-        ->assertUnprocessable()
-        ->assertJsonPath('errors.items.0.variante_id', $agotadaId);
+    $this->actingAs($this->usuario, 'web');
+    $this->postJson('/api/v1/carrito/items', ['variante_id' => $this->varianteId, 'cantidad' => 4])->assertCreated();
+    $carritoId = DB::table('carritos')->where('usuario_id', $this->usuario->id)->value('id');
+    DB::table('carrito_items')->insert([
+        'carrito_id' => $carritoId,
+        'producto_variante_id' => $agotadaId,
+        'cantidad' => 1,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    DB::table('producto_variantes')->where('id', $this->varianteId)->update(['stock' => 2]);
 
-    expect(DB::table('carrito_items')->count())->toBe(0);
-    expect(DB::table('carrito_sincronizaciones')->count())->toBe(0);
+    $response = $this->getJson('/api/v1/carrito')->assertOk()
+        ->assertJsonPath('data.items.0.cantidad', 2)
+        ->assertJsonCount(2, 'ajustes')
+        ->assertJsonPath('ajustes.0.cantidad_anterior', 4)
+        ->assertJsonPath('ajustes.0.cantidad_actual', 2)
+        ->assertJsonPath('ajustes.0.motivo', 'stock_reducido')
+        ->assertJsonPath('ajustes.1.motivo', 'sin_stock');
+
+    expect(DB::table('carrito_items')->value('cantidad'))->toBe(2);
+    expect(DB::table('carrito_items')->count())->toBe(1);
 });
