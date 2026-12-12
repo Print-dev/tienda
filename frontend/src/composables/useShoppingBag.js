@@ -349,8 +349,22 @@ function replaceWithServerResponse(response) {
 
 async function add(product, quantity = 1, variantId) {
   if (!variantId) throw new Error('No se encontró la variante seleccionada.')
-  const amount = Math.max(1, Math.floor(Number(quantity) || 1))
+  const requestedAmount = Math.min(10, Math.max(1, Math.floor(Number(quantity) || 1)))
   const authStore = useAuthStore()
+
+  const currentQuantity = authStore.isAuthenticated && !guestCart.value
+    ? Number(lines.value.find((line) => line.variantId === Number(variantId))?.quantity ?? 0)
+    : Number(guestItems.value.find((line) => line.variante_id === Number(variantId))?.cantidad ?? 0)
+  const amount = Math.min(requestedAmount, Math.max(0, 10 - currentQuantity))
+
+  if (amount === 0) {
+    notice.value = 'Ya tienes el máximo de 10 unidades de esta variante en tu bolsa.'
+    return
+  }
+  notice.value = amount < requestedAmount
+    ? 'La cantidad de esta variante se ajustó al máximo de 10 unidades por bolsa.'
+    : ''
+
   if (authStore.isAuthenticated && !guestCart.value) {
     await accountRequest(() => api.post('/carrito/items', { variante_id: variantId, cantidad: amount }))
     return
