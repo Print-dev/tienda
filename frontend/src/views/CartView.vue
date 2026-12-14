@@ -102,6 +102,9 @@ function variantLabel(line) {
                   </div>
                   <button class="cart-remove" type="button" :disabled="loading || syncing || syncRetryPending" :aria-label="'Quitar ' + line.name + ' del carrito'" @click="removeLine(line)">Eliminar</button>
                 </div>
+                <p v-if="line.stock > 0 && line.stock < 8" class="low-stock-badge" role="status">
+                  {{ line.stock === 1 ? 'Última unidad disponible' : `Últimas ${line.stock} unidades disponibles` }}
+                </p>
               </div>
               <div class="cart-item-prices"><span class="cart-unit-price">{{ formatPrice(line.price) }} <small>c/u</small></span><strong>{{ formatPrice(line.lineSubtotal) }}</strong><del v-if="line.previousPrice > line.price">{{ formatPrice(line.previousLineTotal) }}</del></div>
             </article>

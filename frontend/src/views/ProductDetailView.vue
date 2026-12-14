@@ -103,6 +103,7 @@ const discount = computed(() => {
 })
 const stock = computed(() => Number(currentVariant.value?.stock ?? 0))
 const maxQuantity = computed(() => Math.min(10, stock.value))
+const lowStock = computed(() => stock.value > 0 && stock.value < 8)
 
 watch(() => route.params.slug, (slug) => {
   if (slug) {
@@ -336,6 +337,9 @@ onBeforeUnmount(() => {
             </label>
             <button class="button button-dark detail-add-button" type="button" :disabled="!currentVariant || stock < 1" @click="addToBag">Agregar a la bolsa</button>
           </div>
+          <p v-if="lowStock" class="low-stock-badge" role="status">
+            {{ stock === 1 ? 'Última unidad disponible' : `Últimas ${stock} unidades disponibles` }}
+          </p>
           <p class="detail-stock"><span class="stock-dot"></span>{{ stock > 0 ? `${stock} disponibles en esta variante` : 'Agotado' }}</p>
           <div class="detail-shipping">
             <div><span class="shipping-icon" aria-hidden="true">↗</span><p><strong>Envío de demostración</strong><br />Entrega estimada en 2–5 días hábiles.</p></div>
