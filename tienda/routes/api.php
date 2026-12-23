@@ -1,12 +1,13 @@
 <?php
 
-use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CarritoController;
+use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\DireccionController;
 use App\Http\Controllers\Api\FavoritoController;
-use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PedidoController;
 use App\Http\Controllers\Api\ProductoController;
+use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -44,6 +45,11 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('checkout', [PedidoController::class, 'checkout']);
+        Route::post('pedidos', [PedidoController::class, 'store']);
+        Route::get('pedidos', [PedidoController::class, 'index']);
+        Route::get('pedidos/{numeroOrden}', [PedidoController::class, 'show']);
+
         Route::get('direcciones', [DireccionController::class, 'index']);
         Route::post('direcciones', [DireccionController::class, 'store']);
         Route::put('direcciones/{id}', [DireccionController::class, 'update']);
@@ -55,5 +61,5 @@ Route::prefix('v1')->group(function () {
         Route::post('favoritos/sincronizar', [FavoritoController::class, 'synchronize']);
         Route::delete('favoritos/{productoId}', [FavoritoController::class, 'destroy']);
     });
-    
+
 });
