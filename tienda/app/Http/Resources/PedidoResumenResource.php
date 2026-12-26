@@ -17,7 +17,7 @@ class PedidoResumenResource extends JsonResource
             'moneda' => $this->moneda,
             'total' => (float) $this->gran_total,
             'cantidad_items' => (int) $this->items_count,
-            'metodo_envio' => $this->metodo_envio_nombre,
+            'metodo_envio' => $this->metodoEnvio?->nombre,
         ];
     }
 }

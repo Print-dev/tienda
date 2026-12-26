@@ -22,11 +22,6 @@ class Pedido extends Model
         'gran_total',
         'moneda',
         'metodo_envio_id',
-        'metodo_envio_nombre',
-        'metodo_envio_tipo',
-        'comprador_nombre',
-        'comprador_email',
-        'comprador_telefono',
         'envio_nombre',
         'envio_telefono',
         'envio_departamento',
@@ -56,6 +51,11 @@ class Pedido extends Model
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'usuario_id');
+    }
+
+    public function metodoEnvio(): BelongsTo
+    {
+        return $this->belongsTo(MetodoEnvio::class, 'metodo_envio_id');
     }
 
     public function items(): HasMany

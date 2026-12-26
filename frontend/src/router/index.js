@@ -4,6 +4,7 @@ import CatalogView from '../views/CatalogView.vue'
 import ProductDetailView from '../views/ProductDetailView.vue'
 import CartView from '../views/CartView.vue'
 import CheckoutView from '../views/CheckoutView.vue'
+import CheckoutConfirmationView from '../views/CheckoutConfirmationView.vue'
 import OrderTrackingView from '../views/OrderTrackingView.vue'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
@@ -33,6 +34,7 @@ export const router = createRouter({
     { path: '/productos/:slug', name: 'product', component: ProductDetailView },
     { path: '/carrito', name: 'cart', component: CartView },
     { path: '/checkout', name: 'checkout', component: CheckoutView },
+    { path: '/checkout/confirmacion/:orderNumber', name: 'checkout-confirmation', component: CheckoutConfirmationView, meta: { requiresAuth: true } },
     { path: '/seguimiento/:orderNumber', name: 'tracking', component: OrderTrackingView },
     { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
     { path: '/registro', name: 'register', component: RegisterView, meta: { guestOnly: true } },

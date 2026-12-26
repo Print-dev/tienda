@@ -36,6 +36,6 @@ function copyBuyer() {
       <label class="checkout-field" :class="{ 'has-error': errors.businessName }" for="billing-business-name"><span>Razón social <b>*</b></span><input id="billing-business-name" :value="modelValue.businessName" autocomplete="organization" :aria-invalid="!!errors.businessName" @input="update('businessName', $event.target.value)"><small v-if="errors.businessName" class="field-error" role="alert">{{ errors.businessName }}</small></label>
       <label class="checkout-field billing-wide" :class="{ 'has-error': errors.fiscalAddress }" for="billing-fiscal-address"><span>Dirección fiscal <b>*</b></span><input id="billing-fiscal-address" :value="modelValue.fiscalAddress" autocomplete="street-address" :aria-invalid="!!errors.fiscalAddress" @input="update('fiscalAddress', $event.target.value)"><small v-if="errors.fiscalAddress" class="field-error" role="alert">{{ errors.fiscalAddress }}</small></label>
     </div>
-    <p class="billing-note">Comprobante de demostración. No se emite un documento tributario real.</p>
+    <p class="billing-note">Guardaremos estos datos en el pedido. La emisión electrónica del comprobante se habilitará en una etapa posterior.</p>
   </section>
 </template>

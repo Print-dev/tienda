@@ -36,6 +36,7 @@ class DatabaseSeeder extends Seeder
             ProductoVarianteSeeder::class,
             ProductoImagenSeeder::class,
             ProductoAtributoValorSeeder::class,
+            EnvioSeeder::class,
             
         ]);
     }

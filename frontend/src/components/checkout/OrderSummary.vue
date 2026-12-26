@@ -6,10 +6,11 @@ const { formatPrice } = useAppStore()
 defineProps({
   lines: { type: Array, default: () => [] },
   itemCount: { type: Number, default: 0 },
-  originalSubtotal: { type: Number, default: 0 },
-  discount: { type: Number, default: 0 },
-  total: { type: Number, default: 0 },
+  subtotal: { type: Number, default: 0 },
+  shipping: { type: Number, default: null },
+  total: { type: Number, default: null },
   loading: Boolean,
+  submitting: Boolean,
   isAuthenticated: Boolean,
 })
 const emit = defineEmits(['confirm'])
@@ -26,15 +27,14 @@ const emit = defineEmits(['confirm'])
       </article>
     </div>
     <div class="checkout-totals">
-      <div><span>Subtotal</span><strong>{{ formatPrice(originalSubtotal) }}</strong></div>
-      <div v-if="discount > 0" class="checkout-total-discount"><span>Descuentos actuales</span><strong>−{{ formatPrice(discount) }}</strong></div>
-      <div><span>Envío</span><strong>Por calcular</strong></div>
+      <div><span>Subtotal</span><strong>{{ formatPrice(subtotal) }}</strong></div>
+      <div><span>Envío</span><strong>{{ shipping === null ? 'Selecciona un método' : formatPrice(shipping) }}</strong></div>
     </div>
-    <div class="checkout-grand-total"><span>Total de productos <small>PEN</small></span><strong>{{ formatPrice(total) }}</strong></div>
-    <p class="checkout-price-note">Precios y disponibilidad consultados en el catálogo. El envío se calculará posteriormente.</p>
-    <button class="button button-dark checkout-confirm-button" type="button" :disabled="loading || !lines.length" @click="emit('confirm')">
-      <span>{{ isAuthenticated ? 'Continuar con la compra' : 'Iniciar sesión para continuar' }}</span><span aria-hidden="true">→</span>
+    <div class="checkout-grand-total"><span>Total <small>PEN</small></span><strong>{{ total === null ? 'Por calcular' : formatPrice(total) }}</strong></div>
+    <p class="checkout-price-note">Los importes se consultan en Laravel. La compra se registrará pendiente de pago.</p>
+    <button class="button button-dark checkout-confirm-button" type="button" :disabled="loading || submitting || !lines.length" @click="emit('confirm')">
+      <span>{{ submitting ? 'Registrando pedido…' : isAuthenticated ? 'Confirmar pedido' : 'Iniciar sesión para continuar' }}</span><span aria-hidden="true">→</span>
     </button>
-    <p class="checkout-safe-note">La creación del pedido y el pago aún no están habilitados.</p>
+    <p class="checkout-safe-note">Confirmar crea un pedido pendiente. No se realiza ningún cobro.</p>
   </aside>
 </template>

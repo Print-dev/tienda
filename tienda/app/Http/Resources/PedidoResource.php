@@ -16,9 +16,9 @@ class PedidoResource extends JsonResource
             'pago_estado' => $this->pago_estado,
             'moneda' => $this->moneda,
             'comprador' => [
-                'nombre' => $this->comprador_nombre,
-                'email' => $this->comprador_email,
-                'telefono' => $this->comprador_telefono,
+                'nombre' => $this->usuario?->name,
+                'email' => $this->usuario?->email,
+                'telefono' => $this->usuario?->numerocel,
             ],
             'facturacion' => [
                 'tipo' => $this->tipo_factura,
@@ -29,8 +29,8 @@ class PedidoResource extends JsonResource
             'entrega' => [
                 'metodo' => [
                     'id' => $this->metodo_envio_id,
-                    'nombre' => $this->metodo_envio_nombre,
-                    'tipo' => $this->metodo_envio_tipo,
+                    'nombre' => $this->metodoEnvio?->nombre,
+                    'tipo' => $this->metodoEnvio?->tipo,
                 ],
                 'direccion' => $this->envio_direcciones === null ? null : [
                     'nombre_destinatario' => $this->envio_nombre,

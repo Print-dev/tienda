@@ -20,11 +20,6 @@ class CrearPedidoRequest extends FormRequest
         return [
             'direccion_id' => ['nullable', 'integer'],
             'metodo_envio_id' => ['required', 'integer', 'exists:metodos_envio,id'],
-            'comprador' => ['required', 'array'],
-            'comprador.nombres' => ['required', 'string', 'max:100'],
-            'comprador.apellidos' => ['required', 'string', 'max:100'],
-            'comprador.email' => ['required', 'email', 'max:190'],
-            'comprador.telefono' => ['required', 'regex:/^9[0-9]{8}$/'],
             'facturacion' => ['required', 'array'],
             'facturacion.tipo' => ['required', Rule::in(['boleta', 'factura'])],
             'facturacion.documento' => [

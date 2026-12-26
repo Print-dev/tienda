@@ -186,11 +186,7 @@ class PedidoController extends Controller
                 ];
             }
 
-            $comprador = $request->input('comprador');
             $facturacion = $request->input('facturacion');
-            $nombreComprador = trim($comprador['nombres'].' '.$comprador['apellidos']);
-            $nombreEntrega = $direccion?->nombre_destinatario ?? $nombreComprador;
-            $telefonoEntrega = $direccion?->telefono ?? $comprador['telefono'];
             $subtotal = round($subtotal, 2);
             $costoEnvio = $this->costoEnvio($metodo, $direccion, $subtotal);
             $numeroOrden = 'PED-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
@@ -206,13 +202,8 @@ class PedidoController extends Controller
                 'gran_total' => round($subtotal + $costoEnvio, 2),
                 'moneda' => 'PEN',
                 'metodo_envio_id' => $metodo->id,
-                'metodo_envio_nombre' => $metodo->nombre,
-                'metodo_envio_tipo' => $metodo->tipo,
-                'comprador_nombre' => $nombreComprador,
-                'comprador_email' => $comprador['email'],
-                'comprador_telefono' => $comprador['telefono'],
-                'envio_nombre' => $nombreEntrega,
-                'envio_telefono' => $telefonoEntrega,
+                'envio_nombre' => $direccion?->nombre_destinatario,
+                'envio_telefono' => $direccion?->telefono,
                 'envio_departamento' => $direccion?->departamento,
                 'envio_provincia' => $direccion?->provincia,
                 'envio_distrito' => $direccion?->distrito,
@@ -231,7 +222,7 @@ class PedidoController extends Controller
             return $pedido;
         });
 
-        return (new PedidoResource($pedido->load('items')))
+        return (new PedidoResource($pedido->load(['items', 'usuario', 'metodoEnvio'])))
             ->response()
             ->setStatusCode(201);
     }
@@ -239,6 +230,7 @@ class PedidoController extends Controller
     public function index(Request $request): JsonResponse
     {
         $pedidos = $request->user()->pedidos()
+            ->with('metodoEnvio')
             ->withCount('items')
             ->latest()
             ->paginate(20);
@@ -257,7 +249,7 @@ class PedidoController extends Controller
     public function show(Request $request, string $numeroOrden): PedidoResource
     {
         $pedido = $request->user()->pedidos()
-            ->with('items')
+            ->with(['items', 'usuario', 'metodoEnvio'])
             ->where('numero_orden', $numeroOrden)
             ->firstOrFail();
 
